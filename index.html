@@ -19,7 +19,7 @@
 <meta name="twitter:image" content="https://shapelab.mileswaite.net/og-image.png">
 <meta name="twitter:image:alt" content="A glowing twisted white ribbon of parametric curves on a black background, with the ShapeLab wordmark.">
 <meta name="theme-color" content="#000000">
-<meta name="color-scheme" content="dark">
+<meta name="color-scheme" content="dark light">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="ShapeLab">
@@ -27,47 +27,83 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<script>
+/* Theme before first paint, so there is never a flash of the wrong one.
+   Keep the key, the colours and the logic in step with applyTheme() below. */
+(function () {
+  var m = null; try { m = localStorage.getItem('shapelab.theme'); } catch (e) {}
+  var t = m === 'light' || m === 'dark' ? m : (window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+  document.documentElement.setAttribute('data-theme', t);
+  var tc = document.querySelector('meta[name="theme-color"]'); if (tc) tc.setAttribute('content', t === 'light' ? '#f6f7f9' : '#000000');
+})();
+</script>
 <style>
-  :root { --fg:#d8dde6; --dim:#7b8494; --line:#232833; --acc:#9fd4ff; }
+  :root { color-scheme:dark; --bg:#000; --fg:#d8dde6; --dim:#7b8494; --line:#232833; --acc:#9fd4ff; --strong:#fff; --label:#aab2c0; --faint:#667086; --hud:#566074;
+          --ctl:#10141b; --ctl-line:#2b3240; --ctl-on:#16202c; --panel-a:rgba(6,8,12,.92); --panel-b:rgba(6,8,12,.78); --sheet:rgba(6,8,12,.96); --sheet-top:rgba(6,8,12,.98);
+          --pill:rgba(16,20,27,.92); --ok:#7fdc9a; --bad:#ff8a8a; --scroll:#252b38; --acc-ring:rgba(159,212,255,.14); --backdrop:rgba(0,0,0,.55); }
+  :root[data-theme=light] { color-scheme:light; --bg:#f6f7f9; --fg:#1b1f27; --dim:#5a6272; --line:#d5d9e0; --acc:#0b62b0; --strong:#000; --label:#3b4352; --faint:#5f6777; --hud:#737b8b;
+          --ctl:#fff; --ctl-line:#c3c9d3; --ctl-on:#e1ecf8; --panel-a:rgba(250,251,252,.94); --panel-b:rgba(250,251,252,.84); --sheet:rgba(250,251,252,.97); --sheet-top:rgba(250,251,252,.99);
+          --pill:rgba(255,255,255,.94); --ok:#1a7f3c; --bad:#c42b2b; --scroll:#c9ced6; --acc-ring:rgba(11,98,176,.16); --backdrop:rgba(20,24,32,.35); }
   * { box-sizing:border-box; }
-  html,body { margin:0; height:100%; background:#000; color:var(--fg); font:12px/1.35 "Segoe UI",system-ui,sans-serif; overflow:hidden; }
+  html,body { margin:0; height:100%; background:var(--bg); color:var(--fg); font:12px/1.35 "Segoe UI",system-ui,sans-serif; overflow:hidden; }
   #stage { position:absolute; top:0; bottom:0; right:0; left:310px; }
   body.nopanel #stage { left:0; }
   #stage canvas { position:absolute; inset:0; width:100%; height:100%; display:block; }
   #glow { pointer-events:none; filter:blur(7px) brightness(1.9); mix-blend-mode:screen; opacity:.7; }
+  [data-theme=light] #glow { filter:blur(7px) invert(1) brightness(1.9) invert(1); mix-blend-mode:multiply; }   /* mirror of the dark bloom: darkens round the ink */
   #panel { position:absolute; top:0; left:0; bottom:0; width:310px; overflow-y:auto; padding:10px 12px 40px;
-           background:linear-gradient(90deg,rgba(6,8,12,.92),rgba(6,8,12,.78)); border-right:1px solid var(--line); z-index:5; }
+           background:linear-gradient(90deg,var(--panel-a),var(--panel-b)); border-right:1px solid var(--line); z-index:5; }
   #panel.hidden { display:none; }
-  h1 { font-size:13px; letter-spacing:.18em; text-transform:uppercase; margin:2px 0 8px; font-weight:600; color:#fff; }
+  h1 { font-size:13px; letter-spacing:.18em; text-transform:uppercase; margin:2px 0 8px; font-weight:600; color:var(--strong); }
   h2 { font-size:10px; letter-spacing:.16em; text-transform:uppercase; color:var(--dim); margin:14px 0 4px; font-weight:600; border-top:1px solid var(--line); padding-top:8px; }
-  select,button,textarea { background:#10141b; color:var(--fg); border:1px solid #2b3240; border-radius:3px; font:inherit; padding:4px 7px; }
+  select,button,textarea,input[type=text] { background:var(--ctl); color:var(--fg); border:1px solid var(--ctl-line); border-radius:3px; font:inherit; padding:4px 7px; }
   select { width:100%; margin:2px 0 4px; }
-  button { cursor:pointer; } button:hover { border-color:var(--acc); color:#fff; }
+  button { cursor:pointer; } button:hover { border-color:var(--acc); color:var(--strong); }
   .row { display:flex; gap:5px; margin:4px 0; } .row > * { flex:1; }
-  .p { margin:5px 0 1px; } .p label { display:flex; justify-content:space-between; color:#aab2c0; }
+  .p { margin:5px 0 1px; } .p label { display:flex; justify-content:space-between; color:var(--label); }
   .p label span.v { color:var(--acc); font-variant-numeric:tabular-nums; }
-  input[type=range] { width:100%; margin:0; height:16px; accent-color:#9fd4ff; background:transparent; }
-  .chk { display:flex; align-items:center; gap:6px; margin:6px 0; color:#aab2c0; }
+  input[type=range] { width:100%; margin:0; height:16px; accent-color:var(--acc); background:transparent; }
+  .chk { display:flex; align-items:center; gap:6px; margin:6px 0; color:var(--label); }
   textarea { width:100%; height:92px; resize:vertical; font:11px/1.3 Consolas,monospace; margin-top:4px; }
-  #help { position:absolute; right:12px; bottom:10px; max-width:420px; text-align:right; color:#667086; font-size:11px; z-index:4; pointer-events:none; }
-  #hud { position:absolute; right:12px; top:8px; color:#566074; font-size:11px; z-index:4; pointer-events:none; text-align:right; }
+  #help { position:absolute; right:12px; bottom:10px; max-width:420px; text-align:right; color:var(--faint); font-size:11px; z-index:4; pointer-events:none; }
+  #hud { position:absolute; right:12px; top:8px; color:var(--hud); font-size:11px; z-index:4; pointer-events:none; text-align:right; }
   #toggle { position:absolute; top:8px; left:320px; z-index:6; opacity:.5; padding:2px 8px; }
   #panel.hidden ~ #toggle { left:8px; }
-  #msg { color:#7fdc9a; min-height:14px; margin-top:3px; }
-  ::-webkit-scrollbar { width:8px; } ::-webkit-scrollbar-thumb { background:#252b38; border-radius:4px; }
+  #msg { color:var(--ok); min-height:14px; margin-top:3px; }
+  ::-webkit-scrollbar { width:8px; } ::-webkit-scrollbar-thumb { background:var(--scroll); border-radius:4px; }
 
   /* ---- touch, quality control, notes ---- */
   html,body { overscroll-behavior:none; }
   #stage { touch-action:none; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; -webkit-tap-highlight-color:transparent; }
   button,select,input[type=range],label.chk { touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
   .seg { display:flex; gap:5px; margin:4px 0; } .seg button { flex:1; }
-  .seg button.on { border-color:var(--acc); color:#fff; background:#16202c; }
-  .hint { color:#667086; font-size:11px; margin:2px 0 0; }
+  .seg button.on { border-color:var(--acc); color:var(--strong); background:var(--ctl-on); }
+  .hint { color:var(--faint); font-size:11px; margin:2px 0 0; }
   #qnote { position:absolute; left:calc(50% + 155px); bottom:46px; transform:translateX(-50%); max-width:min(420px, calc(100vw - 32px)); padding:6px 14px;
-           border:1px solid #2b3240; border-radius:14px; background:rgba(6,8,12,.92); color:var(--fg); text-align:center; z-index:8; pointer-events:none; opacity:0; transition:opacity .4s; }
+           border:1px solid var(--ctl-line); border-radius:14px; background:var(--panel-a); color:var(--fg); text-align:center; z-index:8; pointer-events:none; opacity:0; transition:opacity .4s; }
   #qnote.show { opacity:1; }
   body.nopanel #qnote { left:50%; }
   #grab, .t-m, .help-t { display:none; }
+
+  /* ---- save / saved-presets sheets ---- */
+  dialog.sheet { background:var(--sheet); color:var(--fg); border:1px solid var(--line); border-radius:12px; padding:12px 14px 16px;
+                 width:min(560px, calc(100vw - 24px)); max-width:none; max-height:min(84vh, 760px); overflow:auto; overscroll-behavior:contain; }
+  dialog.sheet::backdrop { background:var(--backdrop); }
+  .sheet h3 { margin:0; font-size:11px; letter-spacing:.16em; text-transform:uppercase; color:var(--dim); font-weight:600; }
+  .sheet-head { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:0 0 10px; }
+  .sheet label.f { display:block; color:var(--label); margin:10px 0 3px; }
+  input[type=text] { width:100%; }
+  button.primary { border-color:var(--acc); color:var(--strong); background:var(--ctl-on); }
+  button.danger, button.danger:hover { border-color:var(--bad); color:var(--bad); }
+  #saveThumb { display:block; width:144px; height:144px; margin:2px auto 0; border-radius:8px; border:1px solid var(--line); background:var(--bg); object-fit:cover; }
+  .gal { display:grid; grid-template-columns:repeat(auto-fill, minmax(140px, 1fr)); gap:10px; }
+  .card { border:1px solid var(--ctl-line); border-radius:8px; padding:6px; background:var(--ctl); min-width:0; }
+  .card .thumb { display:block; width:100%; aspect-ratio:1; padding:0; border:1px solid var(--line); border-radius:5px; overflow:hidden; background:var(--bg); }
+  .card .thumb img { display:block; width:100%; height:100%; object-fit:cover; }
+  .card .thumb span { color:var(--faint); }
+  .card .nm { margin:6px 2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .card input[type=text] { margin:4px 0; }
+  .card .acts { display:flex; gap:5px; } .card .acts button { flex:1; min-width:0; padding-left:4px; padding-right:4px; }
 
   /* ---- phones: controls become a slide-up drawer, canvas stays full screen ---- */
   @media (max-width:760px), (max-height:520px) and (pointer:coarse) {
@@ -75,29 +111,29 @@
     #stage, body.nopanel #stage { left:0; }
     #panel, #panel.hidden { display:block; top:auto; left:0; right:0; bottom:0; width:auto; height:min(62vh,540px); height:min(62dvh,540px);
       padding:0 16px calc(30px + env(safe-area-inset-bottom)); border-right:0; border-top:1px solid var(--line); border-radius:14px 14px 0 0;
-      background:rgba(6,8,12,.96); overscroll-behavior:contain; -webkit-overflow-scrolling:touch;
+      background:var(--sheet); overscroll-behavior:contain; -webkit-overflow-scrolling:touch;
       transform:translateY(105%); visibility:hidden; transition:transform .28s cubic-bezier(.2,.8,.2,1), visibility 0s linear .28s; }
     #panel.open { transform:none; visibility:visible; transition:transform .28s cubic-bezier(.2,.8,.2,1), visibility 0s; }
     #grab { display:flex; position:sticky; top:0; z-index:2; align-items:center; justify-content:space-between; margin:0 -16px 2px; padding:18px 16px 8px;
-      background:rgba(6,8,12,.98); border-radius:14px 14px 0 0; touch-action:none; }
-    #grab::before { content:""; position:absolute; left:50%; top:7px; width:38px; height:4px; margin-left:-19px; border-radius:2px; background:#2b3240; }
+      background:var(--sheet-top); border-radius:14px 14px 0 0; touch-action:none; }
+    #grab::before { content:""; position:absolute; left:50%; top:7px; width:38px; height:4px; margin-left:-19px; border-radius:2px; background:var(--ctl-line); }
     #grab span { font-size:10px; letter-spacing:.16em; text-transform:uppercase; color:var(--dim); font-weight:600; }
-    #grab button { padding:7px 16px; }
+    #grab button { padding:7px 16px; min-height:44px; }
     h1 { font-size:14px; }
-    select,button,textarea { font-size:16px; padding:10px 12px; border-radius:6px; }
+    select,button,textarea,input[type=text] { font-size:16px; padding:10px 12px; border-radius:6px; }
     select { margin:4px 0 8px; }
     .row, .seg { gap:8px; margin:8px 0; }
     .p { margin:12px 0 2px; } .p label { font-size:13px; }
     input[type=range] { -webkit-appearance:none; appearance:none; height:38px; cursor:pointer; }
-    input[type=range]::-webkit-slider-runnable-track { height:4px; border-radius:2px; background:#2b3240; }
-    input[type=range]::-moz-range-track { height:4px; border-radius:2px; background:#2b3240; }
-    input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; appearance:none; width:28px; height:28px; margin-top:-12px; border:0; border-radius:50%; background:var(--acc); box-shadow:0 0 0 7px rgba(159,212,255,.14); }
-    input[type=range]::-moz-range-thumb { width:28px; height:28px; border:0; border-radius:50%; background:var(--acc); box-shadow:0 0 0 7px rgba(159,212,255,.14); }
-    .chk { font-size:14px; margin:14px 0; gap:10px; } .chk input { width:22px; height:22px; margin:0; accent-color:#9fd4ff; }
+    input[type=range]::-webkit-slider-runnable-track { height:4px; border-radius:2px; background:var(--ctl-line); }
+    input[type=range]::-moz-range-track { height:4px; border-radius:2px; background:var(--ctl-line); }
+    input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; appearance:none; width:28px; height:28px; margin-top:-12px; border:0; border-radius:50%; background:var(--acc); box-shadow:0 0 0 7px var(--acc-ring); }
+    input[type=range]::-moz-range-thumb { width:28px; height:28px; border:0; border-radius:50%; background:var(--acc); box-shadow:0 0 0 7px var(--acc-ring); }
+    .chk { font-size:14px; margin:14px 0; gap:10px; } .chk input { width:22px; height:22px; margin:0; accent-color:var(--acc); }
     textarea { height:120px; font-size:14px; }
     .hint { font-size:12px; }
     #toggle, #panel.hidden ~ #toggle { position:fixed; top:auto; left:50%; bottom:calc(18px + env(safe-area-inset-bottom)); transform:translateX(-50%);
-      opacity:.9; padding:12px 28px; font-size:14px; letter-spacing:.1em; text-transform:uppercase; border-radius:24px; background:rgba(16,20,27,.92); }
+      opacity:.9; padding:12px 28px; font-size:14px; letter-spacing:.1em; text-transform:uppercase; border-radius:24px; background:var(--pill); }
     body.drawer-open #toggle { display:none; }
     .t-d { display:none; } .t-m { display:inline; }
     #hud { top:calc(8px + env(safe-area-inset-top)); }
@@ -105,6 +141,15 @@
     #help.faded { opacity:0; }
     .help-d { display:none; } .help-t { display:inline; }
     #qnote, body.nopanel #qnote { left:50%; bottom:auto; top:calc(64px + env(safe-area-inset-top)); }
+    /* sheets slide up from the bottom edge like the drawer */
+    dialog.sheet { width:100%; margin:auto 0 0; max-height:88vh; max-height:88dvh; border-width:1px 0 0; border-radius:14px 14px 0 0;
+                   padding:14px 16px calc(18px + env(safe-area-inset-bottom)); }
+    .sheet h3 { font-size:12px; }
+    .sheet label.f { font-size:14px; margin-top:14px; }
+    #saveThumb { width:160px; height:160px; }
+    .gal { grid-template-columns:repeat(auto-fill, minmax(140px, 1fr)); gap:12px; }
+    .card .nm { font-size:14px; }
+    .card .acts button { font-size:14px; padding:10px 4px; }
   }
   @media (max-height:520px) and (pointer:coarse) { #panel, #panel.hidden { height:80vh; height:80dvh; } }
 </style>
@@ -117,12 +162,17 @@
   <select id="shape"></select>
   <div class="row"><select id="preset"></select></div>
   <div class="row"><button id="rand">Randomise</button><button id="reset">Reset shape</button></div>
+  <div class="row"><button id="share" type="button">Share</button><button id="save" type="button">Save</button><button id="saved" type="button">My presets</button></div>
   <div id="shapeParams"></div>
 
   <h2>Colour &amp; line</h2>
   <div id="globalParams"></div>
   <label class="chk"><input type="checkbox" id="glowOn" checked> Additive glow</label>
   <label class="chk"><input type="checkbox" id="pause"> Pause (Space)</label>
+
+  <h2>Theme</h2>
+  <div class="seg" id="theme"><button type="button" data-t="system">System</button><button type="button" data-t="light">Light</button><button type="button" data-t="dark">Dark</button></div>
+  <div class="hint">System follows your device's light or dark setting. Remembered on this device.</div>
 
   <h2>Quality</h2>
   <div class="seg" id="quality"><button type="button" data-q="full">Full</button><button type="button" data-q="smooth">Smooth</button></div>
@@ -136,6 +186,20 @@
 <button id="toggle" title="Hide / show panel (H)"><span class="t-d">panel</span><span class="t-m">Controls</span></button>
 <div id="hud"></div>
 <div id="qnote" role="status" aria-live="polite"></div>
+<dialog id="saveDlg" class="sheet" aria-labelledby="saveTitle">
+  <form id="saveForm" method="dialog">
+    <div class="sheet-head"><h3 id="saveTitle">Save preset</h3></div>
+    <img id="saveThumb" alt="Thumbnail of the current shape">
+    <label class="f" for="saveName">Name</label>
+    <input id="saveName" type="text" maxlength="60" autocomplete="off" spellcheck="false" enterkeyhint="done">
+    <div class="row"><button type="button" id="saveCancel">Cancel</button><button type="submit" class="primary">Save</button></div>
+  </form>
+</dialog>
+<dialog id="galDlg" class="sheet" aria-labelledby="galTitle">
+  <div class="sheet-head"><h3 id="galTitle">My presets</h3><button type="button" id="galClose">Close</button></div>
+  <div id="galGrid" class="gal"></div>
+  <p class="hint" id="galHint">Tap a thumbnail to load it. Presets are kept on this device and work offline.</p>
+</dialog>
 <div id="help"><span class="help-d">Drag = orbit &middot; Wheel = zoom &middot; Double-click = reset view &middot; Space = pause &middot; R = randomise &middot; H = hide panel<br>Copy settings gives JSON you can hand to Claude Code to rebuild the shape in TouchDesigner.</span><span class="help-t">One finger = orbit &middot; Pinch = zoom &middot; Double-tap = reset view</span></div>
 
 <script src="lib/three.min.js"></script>
@@ -497,7 +561,7 @@ function makeSlider(host, p, obj, reg) {
   let el;
   if (p.kind === 's') {
     el = document.createElement('select'); p.options.forEach(o => { const op = document.createElement('option'); op.value = o; op.textContent = o; el.appendChild(op); });
-    el.value = obj[p.key]; lab.style.display = 'none'; wrap.insertBefore(Object.assign(document.createElement('div'), {textContent: p.label, style: 'color:#aab2c0'}), el === undefined ? null : null);
+    el.value = obj[p.key]; lab.style.display = 'none'; wrap.insertBefore(Object.assign(document.createElement('div'), {textContent: p.label, style: 'color:var(--label)'}), el === undefined ? null : null);
     el.addEventListener('change', () => { obj[p.key] = el.value; dirty = true; buildShapePanel(); });
   } else {
     el = document.createElement('input'); el.type = 'range'; el.min = p.min; el.max = p.max; el.step = p.step; el.value = obj[p.key]; vv.textContent = fmt(p, obj[p.key]);
@@ -550,7 +614,7 @@ function settingsJSON() {
   const colour = { opacity:G.opacity, hue:G.hue, hueSpan:G.hueSpan, hueDrift:G.hueDrift, saturation:G.saturation, autoRotate:G.autoRotate, autoMorph:G.autoMorph, morphSpeed:G.morphSpeed, glow:G.glowOn ? G.glow : 0, additiveGlow:!!G.glowOn };
   return JSON.stringify({ shape: shapeKey, shapeName: SHAPES[shapeKey].name, params: P, colour }, null, 2);
 }
-function msg(t, bad) { const m = $('msg'); m.textContent = t; m.style.color = bad ? '#ff8a8a' : '#7fdc9a'; clearTimeout(msg.t); msg.t = setTimeout(() => m.textContent = '', 4000); }
+function msg(t, bad) { const m = $('msg'); m.textContent = t; m.style.color = bad ? 'var(--bad)' : 'var(--ok)'; clearTimeout(msg.t); msg.t = setTimeout(() => m.textContent = '', 4000); }
 function copySettings() {
   const txt = settingsJSON(), ta = $('json'); ta.value = txt; ta.focus(); ta.select();
   let ok = false;
@@ -593,9 +657,9 @@ window.addEventListener('resize', resize);
 
 /* quality: Full = the original settings, Smooth = a lighter render path */
 const QKEY = 'shapelab.quality';
-const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
+const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } } };
 let quality = store.get(QKEY) === 'smooth' ? 'smooth' : 'full', autoLocked = false, lowRun = 0;
-function showNote(t) { const n = $('qnote'); n.textContent = t; n.classList.add('show'); clearTimeout(showNote.t); showNote.t = setTimeout(() => n.classList.remove('show'), 7000); }
+function showNote(t, ms) { const n = $('qnote'); n.textContent = t; n.classList.add('show'); clearTimeout(showNote.t); showNote.t = setTimeout(() => n.classList.remove('show'), ms || 7000); }
 function applyQuality() {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, quality === 'smooth' ? 1 : 2));
   document.querySelectorAll('#quality button').forEach(b => b.classList.toggle('on', b.dataset.q === quality));
@@ -606,6 +670,30 @@ function setQuality(q, auto) {
   if (auto) showNote('Frame rate was low, so ShapeLab switched to Smooth. You can change this under Quality in the panel.');
   else if (q === 'full') autoLocked = true;   // user chose Full on purpose: never auto-downgrade this session
 }
+
+/* theme: System (default) follows the OS; Light / Dark are fixed. The <head> script applies it before first paint.
+   Dark draws light lines with additive blending (overlaps build to white). Light mirrors that exactly: each line
+   subtracts colour from the light background (dst - src*alpha), so overlaps build to black and stay high-contrast. */
+const TKEY = 'shapelab.theme';
+const THEMES = { dark: { bg: 0x000000, meta: '#000000' }, light: { bg: 0xf6f7f9, meta: '#f6f7f9' } };
+const mqLight = window.matchMedia('(prefers-color-scheme: light)');
+let themeMode = store.get(TKEY), theme = 'dark';
+if (themeMode !== 'light' && themeMode !== 'dark') themeMode = 'system';
+function applyTheme() {
+  theme = themeMode === 'system' ? (mqLight.matches ? 'light' : 'dark') : themeMode;
+  const T = THEMES[theme];
+  document.documentElement.setAttribute('data-theme', theme);
+  const tc = document.querySelector('meta[name="theme-color"]'); if (tc) tc.setAttribute('content', T.meta);
+  renderer.setClearColor(T.bg, 1);
+  if (theme === 'light') { mat.blending = THREE.CustomBlending; mat.blendEquation = THREE.ReverseSubtractEquation; mat.blendSrc = THREE.SrcAlphaFactor; mat.blendDst = THREE.OneFactor; }
+  else mat.blending = THREE.AdditiveBlending;
+  mat.needsUpdate = true;
+  document.querySelectorAll('#theme button').forEach(b => b.classList.toggle('on', b.dataset.t === themeMode));
+  dirty = true;   // recolour with the new palette
+}
+function setTheme(m) { themeMode = m; store.set(TKEY, m); applyTheme(); }
+const onSystemTheme = () => { if (themeMode === 'system') applyTheme(); };
+if (mqLight.addEventListener) mqLight.addEventListener('change', onSystemTheme); else if (mqLight.addListener) mqLight.addListener(onSystemTheme);
 
 /* orbit / pinch / double-tap (pointer events: mouse, touch and pen) */
 let spin = 0;
@@ -649,8 +737,12 @@ const lut = new Uint8Array(256 * 3);
 function hsl2rgb(h, s, l) { h = ((h % 1) + 1) % 1; const a = s * Math.min(l, 1 - l); const f = n => { const k = (n + h * 12) % 12; return l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)); }; return [f(0), f(8), f(4)]; }
 function buildLUT(t) {
   for (let i = 0; i < 256; i++) {
-    const h = G.hue + G.hueSpan * (i / 255) + G.hueDrift * t, c = hsl2rgb(h, 1, 0.58), s = G.saturation;
-    for (let k = 0; k < 3; k++) lut[i*3+k] = Math.round(255 * (1 + (c[k] - 1) * s));
+    const h = G.hue + G.hueSpan * (i / 255) + G.hueDrift * t, s = G.saturation;
+    if (theme === 'light') {   // ink = black blended toward the hue; the material subtracts (1 - ink) from the light background
+      const c = hsl2rgb(h, 1, 0.42); for (let k = 0; k < 3; k++) lut[i*3+k] = Math.round(255 * (1 - c[k] * s));
+    } else {
+      const c = hsl2rgb(h, 1, 0.58); for (let k = 0; k < 3; k++) lut[i*3+k] = Math.round(255 * (1 + (c[k] - 1) * s));
+    }
   }
 }
 function recolour(t) {
@@ -721,6 +813,210 @@ function togglePanel() {
   if (mqMobile.matches) { setDrawer(!$('panel').classList.contains('open')); return; }
   $('panel').classList.toggle('hidden'); document.body.classList.toggle('nopanel'); resize();
 }
+/* ------------------------------------------------------------ share links + saved presets
+   Both use one state format, {s: shape key, p: {shape params}, g: {colour & motion}}, and one validator,
+   readState(), so a hand-edited link or an old preset can never put a bad value into P or G. */
+const LINK_V = 1;   // Links leave out values equal to the default. If a param's default or meaning ever changes,
+                    // bump LINK_V and have readState() fill in the old defaults for older links.
+const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+const num = v => String(+(+v).toPrecision(6));   // compact, and exact enough to restore any slider value
+function snapshot() {
+  const g = {}; GLOBALS.forEach(p => g[p.key] = G[p.key]); g.glowOn = G.glowOn ? 1 : 0;
+  return { s: shapeKey, p: Object.assign({}, P), g };
+}
+function encodeLink() {
+  const q = ['v=' + LINK_V, 's=' + shapeKey];
+  SHAPES[shapeKey].params.forEach(p => {
+    const v = P[p.key];
+    if (p.kind === 's') { if (v !== p.def) q.push(p.key + '=' + encodeURIComponent(v)); }
+    else if (num(v) !== num(p.def)) q.push(p.key + '=' + num(v));
+  });
+  GLOBALS.forEach(p => { if (num(G[p.key]) !== num(p.def)) q.push('g.' + p.key + '=' + num(G[p.key])); });
+  if (!G.glowOn) q.push('g.glowOn=0');
+  return q.join('&');
+}
+function parseLink(hash) {   // '#v=1&s=knot&p=3&g.hue=0.2' -> {v, s, p, g} of raw strings; null if it is not a ShapeLab link
+  const sp = new URLSearchParams(String(hash || '').replace(/^#/, ''));
+  if (!sp.has('s')) return null;
+  const o = { v: parseInt(sp.get('v'), 10) || 1, s: sp.get('s'), p: Object.create(null), g: Object.create(null) };
+  sp.forEach((val, key) => { if (key.slice(0, 2) === 'g.') o.g[key.slice(2)] = val; else if (key !== 'v' && key !== 's') o.p[key] = val; });
+  return o;
+}
+function cleanValue(p, v) {   // a valid value for param p, or undefined if v is missing, malformed or out of range
+  if (p.kind === 's') return p.options.indexOf(v) >= 0 ? v : undefined;
+  const n = typeof v === 'number' ? v : (typeof v === 'string' && v.trim() !== '') ? Number(v) : NaN;
+  if (!Number.isFinite(n) || n < p.min || n > p.max) return undefined;
+  return p.kind === 'i' ? Math.round(n) : n;
+}
+function readState(o) {   // -> {shape, P, G, bad} with every value valid (defaults where needed), or null if unusable
+  if (!o || typeof o !== 'object' || typeof o.s !== 'string' || !own(SHAPES, o.s)) return null;
+  const src = o.p && typeof o.p === 'object' ? o.p : {}, gsrc = o.g && typeof o.g === 'object' ? o.g : {};
+  const outP = {}, outG = {}; let bad = 0;
+  const take = (p, from, to) => {
+    if (!own(from, p.key)) { to[p.key] = p.def; return; }
+    const v = cleanValue(p, from[p.key]); if (v === undefined) { bad++; to[p.key] = p.def; } else to[p.key] = v;
+  };
+  SHAPES[o.s].params.forEach(p => take(p, src, outP));
+  GLOBALS.forEach(p => take(p, gsrc, outG));
+  outG.glowOn = true;
+  if (own(gsrc, 'glowOn')) { const v = String(gsrc.glowOn); if (v === '0' || v === 'false') outG.glowOn = false; else if (v !== '1' && v !== 'true') bad++; }
+  const known = new Set(SHAPES[o.s].params.map(p => p.key)), knownG = new Set(GLOBALS.map(p => p.key).concat('glowOn'));
+  for (const k in src) if (!known.has(k)) bad++;      // e.g. a setting from a newer version
+  for (const k in gsrc) if (!knownG.has(k)) bad++;
+  return { shape: o.s, P: outP, G: outG, bad };
+}
+function applyState(st) {
+  shapeKey = st.shape; $('shape').value = shapeKey; P = st.P; Object.assign(G, st.G);
+  buildShapePanel(); fillPresets(); syncSliders(); dirty = true;
+}
+function openLink() {   // restore a shape from the URL hash, then tidy the URL so it doesn't go stale as you edit
+  let o = null; try { o = parseLink(location.hash); } catch (e) {}
+  if (!o) return;
+  try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+  const st = readState(o);
+  if (!st) { showNote("That link wasn't recognised, so ShapeLab opened the default shape.", 5000); return; }
+  applyState(st);
+  let updated = false; try { updated = sessionStorage.getItem('shapelab.updated') === '1'; sessionStorage.removeItem('shapelab.updated'); } catch (e) {}
+  showNote(updated ? 'ShapeLab was updated.' : st.bad ? 'Shared shape loaded. Some settings in the link were invalid, so they were reset to defaults.' : 'Shared shape loaded.', st.bad ? 6000 : 3000);
+}
+function shareURL() { return location.href.split('#')[0] + '#' + encodeLink(); }
+function legacyCopy(t) {
+  const ta = document.createElement('textarea'); ta.value = t; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+  document.body.appendChild(ta); ta.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e) {} ta.remove(); return ok;
+}
+function copyText(t) {
+  if (navigator.clipboard && navigator.clipboard.writeText && window.isSecureContext) return navigator.clipboard.writeText(t).then(() => true, () => legacyCopy(t));
+  return Promise.resolve(legacyCopy(t));
+}
+async function shareLink() {
+  const url = shareURL();
+  if (navigator.share && matchMedia('(pointer:coarse)').matches) {   // phones and tablets: the system share sheet
+    try { await navigator.share({ title: 'ShapeLab - ' + SHAPES[shapeKey].name, url }); return; }
+    catch (e) { if (e && e.name === 'AbortError') return; }          // closed the sheet: nothing to do; anything else: copy instead
+  }
+  if (await copyText(url)) { showNote('Link copied', 2500); return; }
+  const ta = $('json'); ta.value = url; ta.focus(); ta.select();
+  msg('Clipboard blocked - copy the link from the box.', true); showNote('Copying was blocked. The link is in the Settings box.', 5000);
+}
+
+/* saved presets in localStorage. Stored format, v1:
+     { v: 1, items: [{ id, name, t: savedAt (ms), state: {s, p, g}, thumb: 'data:image/jpeg;...' }] }
+   To change it: bump PRESET_V and add MIGRATE[n] turning a v(n) object into v(n+1). A store written by a newer
+   ShapeLab (v > PRESET_V) is read but never overwritten, so opening an old cached copy can't destroy presets. */
+const PKEY = 'shapelab.presets', PRESET_V = 1, THUMB = 192;
+const MIGRATE = {};
+let presetsReadOnly = false;
+function loadPresets() {
+  presetsReadOnly = false;
+  const raw = store.get(PKEY); if (!raw) return [];
+  let o = null; try { o = JSON.parse(raw); } catch (e) {}
+  if (!o || typeof o !== 'object' || !Array.isArray(o.items)) { store.set(PKEY + '.unreadable', raw); store.set(PKEY, ''); return []; }   // keep a copy, start fresh
+  let v = Number.isInteger(o.v) ? o.v : 1;
+  if (v > PRESET_V) presetsReadOnly = true;
+  while (v < PRESET_V && MIGRATE[v]) { try { o = MIGRATE[v](o); } catch (e) { presetsReadOnly = true; break; } v++; }
+  return o.items.filter(it => it && typeof it === 'object' && typeof it.id === 'string').map(it => ({
+    id: it.id, name: String(it.name || 'Untitled').slice(0, 60), t: +it.t || 0, state: it.state,
+    thumb: typeof it.thumb === 'string' && /^data:image\/(jpeg|png|webp);/.test(it.thumb) ? it.thumb : ''
+  }));
+}
+function savePresets(items) {
+  if (presetsReadOnly) { showNote('These presets were saved by a newer ShapeLab. Reload to update before changing them.', 6000); return false; }
+  if (store.set(PKEY, JSON.stringify({ v: PRESET_V, items }))) return true;
+  showNote('Not enough storage on this device. Delete some presets and try again.', 6000); return false;
+}
+function suggestName(items) {
+  const base = SHAPES[shapeKey].name.split(' / ')[0], names = new Set(items.map(i => i.name));
+  let n = 1; while (names.has(base + ' ' + n)) n++;
+  return base + ' ' + n;
+}
+function makeThumb() {   // a square render of the shape, without the phone drawer's offset, drawn into a small JPEG
+  const cvs = renderer.domElement, size = renderer.getSize(new THREE.Vector2()), pr = renderer.getPixelRatio();
+  const side = Math.max(1, Math.floor(Math.min(size.x, size.y))), sidePx = Math.min(cvs.width, cvs.height, Math.round(side * pr));
+  const aspect = camera.aspect, vo = camera.view && camera.view.enabled ? Object.assign({}, camera.view) : null, cpos = camera.position.clone();
+  let url = '';
+  try {
+    camera.clearViewOffset(); camera.aspect = 1; camera.updateProjectionMatrix(); camera.position.set(0, 0, view.dist); camera.lookAt(0, 0, 0);
+    renderer.setScissorTest(true); renderer.setScissor(0, 0, side, side); renderer.setViewport(0, 0, side, side);
+    renderer.render(scene, camera);
+    const c = document.createElement('canvas'); c.width = c.height = THUMB; const x = c.getContext('2d');
+    x.drawImage(cvs, 0, cvs.height - sidePx, sidePx, sidePx, 0, 0, THUMB, THUMB);   // GL viewport origin is bottom-left
+    if (G.glowOn && G.glow > 0 && 'filter' in x) {   // same glow as the screen, scaled to the thumbnail
+      const b = (7 * THUMB / side).toFixed(2);
+      x.globalAlpha = G.glow; x.globalCompositeOperation = theme === 'light' ? 'multiply' : 'screen';
+      x.filter = 'blur(' + b + 'px) ' + (theme === 'light' ? 'invert(1) brightness(1.9) invert(1)' : 'brightness(1.9)');
+      x.drawImage(cvs, 0, cvs.height - sidePx, sidePx, sidePx, 0, 0, THUMB, THUMB);
+    }
+    url = c.toDataURL('image/jpeg', 0.8);
+  } catch (e) { url = ''; }
+  renderer.setScissorTest(false); renderer.setViewport(0, 0, size.x, size.y);
+  camera.aspect = aspect; camera.updateProjectionMatrix();
+  if (vo) camera.setViewOffset(vo.fullWidth, vo.fullHeight, vo.offsetX, vo.offsetY, vo.width, vo.height);
+  camera.position.copy(cpos); camera.lookAt(0, 0, 0);
+  renderer.render(scene, camera);   // put the normal frame back before the browser paints
+  return url;
+}
+let pendingThumb = '';
+function openSave() {
+  const items = loadPresets();
+  if (presetsReadOnly) { savePresets(items); return; }   // explains why
+  pendingThumb = makeThumb();
+  const img = $('saveThumb'); img.hidden = !pendingThumb; if (pendingThumb) img.src = pendingThumb;
+  $('saveName').value = suggestName(items);
+  $('saveDlg').showModal(); $('saveName').focus(); $('saveName').select();
+}
+function commitSave(e) {
+  e.preventDefault();
+  const items = loadPresets(), name = $('saveName').value.trim().slice(0, 60) || suggestName(items);
+  items.unshift({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), name, t: Date.now(), state: snapshot(), thumb: pendingThumb });
+  if (!savePresets(items)) return;
+  $('saveDlg').close(); pendingThumb = ''; showNote('Saved "' + name + '"', 2500);
+}
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
+function editPresets(fn) { const items = loadPresets(); if (fn(items) !== false && savePresets(items)) renderGallery(); }
+function loadPreset(it) {
+  const st = readState(it.state);
+  if (!st) { showNote('"' + it.name + '" could not be read, so nothing was changed.', 5000); return; }
+  applyState(st); $('galDlg').close(); if (mqMobile.matches) setDrawer(false);
+  showNote(st.bad ? 'Loaded "' + it.name + '". Some settings were invalid and were reset to defaults.' : 'Loaded "' + it.name + '"', st.bad ? 6000 : 2500);
+}
+function startRename(card, it) {
+  const nm = card.querySelector('.nm'), inp = el('input'); inp.type = 'text'; inp.maxLength = 60; inp.value = it.name; inp.setAttribute('aria-label', 'New name');
+  inp.setAttribute('enterkeyhint', 'done'); nm.replaceWith(inp); inp.focus(); inp.select();
+  let done = false;
+  const finish = save => {
+    if (done) return; done = true;
+    const v = inp.value.trim().slice(0, 60);
+    if (save && v && v !== it.name) editPresets(items => { const x = items.find(i => i.id === it.id); if (!x) return false; x.name = v; });
+    else renderGallery();
+  };
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); finish(true); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(false); } });
+  inp.addEventListener('blur', () => finish(true));
+}
+function renderGallery() {
+  const items = loadPresets(), grid = $('galGrid'); grid.textContent = '';
+  $('galHint').textContent = items.length ? 'Tap a thumbnail to load it. Presets are kept on this device and work offline.'
+                                          : 'No saved presets yet. Use Save to keep the current shape here. Presets are kept on this device and work offline.';
+  items.forEach(it => {
+    const card = el('div', 'card'), tb = el('button', 'thumb'), acts = el('div', 'acts'), rn = el('button', '', 'Rename'), del = el('button', '', 'Delete');
+    tb.type = rn.type = del.type = 'button'; tb.setAttribute('aria-label', 'Load ' + it.name); rn.setAttribute('aria-label', 'Rename ' + it.name); del.setAttribute('aria-label', 'Delete ' + it.name);
+    if (it.thumb) { const img = el('img'); img.alt = ''; img.src = it.thumb; tb.appendChild(img); } else tb.appendChild(el('span', '', 'No preview'));
+    tb.addEventListener('click', () => loadPreset(it));
+    rn.addEventListener('click', () => startRename(card, it));
+    del.addEventListener('click', () => {   // two taps: Delete, then Confirm within 3 s
+      if (del.classList.contains('danger')) { editPresets(items => { const i = items.findIndex(x => x.id === it.id); if (i < 0) return false; items.splice(i, 1); }); return; }
+      del.classList.add('danger'); del.textContent = 'Confirm';
+      setTimeout(() => { if (del.isConnected) { del.classList.remove('danger'); del.textContent = 'Delete'; } }, 3000);
+    });
+    acts.append(rn, del); card.append(tb, el('div', 'nm', it.name), acts); grid.appendChild(card);
+  });
+}
+function openGallery() { renderGallery(); $('galDlg').showModal(); $('galClose').focus(); }
+function reloadForUpdate() {   // a new version took over: reload into it, carrying the current shape in the URL
+  if (document.querySelector('dialog[open]')) return;   // mid-edit: the update applies on the next launch instead
+  try { sessionStorage.setItem('shapelab.updated', '1'); history.replaceState(null, '', location.pathname + location.search + '#' + encodeLink()); } catch (e) {}
+  location.reload();
+}
+
 /* ------------------------------------------------------------ wiring */
 Object.keys(SHAPES).forEach(k => { const o = document.createElement('option'); o.value = k; o.textContent = SHAPES[k].name; $('shape').appendChild(o); });
 $('shape').addEventListener('change', e => { setShape(e.target.value); syncSliders(); });
@@ -734,7 +1030,17 @@ $('pause').addEventListener('change', e => { paused = e.target.checked; });
 $('toggle').addEventListener('click', togglePanel);
 $('close').addEventListener('click', () => setDrawer(false));
 document.querySelectorAll('#quality button').forEach(b => b.addEventListener('click', () => setQuality(b.dataset.q, false)));
-window.addEventListener('keydown', e => { if (e.key === 'Escape' && mqMobile.matches) setDrawer(false); });
+document.querySelectorAll('#theme button').forEach(b => b.addEventListener('click', () => setTheme(b.dataset.t)));
+$('share').addEventListener('click', shareLink);
+$('save').addEventListener('click', openSave);
+$('saved').addEventListener('click', openGallery);
+$('saveForm').addEventListener('submit', commitSave);
+$('saveCancel').addEventListener('click', () => $('saveDlg').close());
+$('galClose').addEventListener('click', () => $('galDlg').close());
+['saveDlg', 'galDlg'].forEach(id => $(id).addEventListener('click', e => { if (e.target === e.currentTarget) e.currentTarget.close(); }));   // tap the backdrop to close
+window.addEventListener('storage', e => { if (e.key === PKEY && $('galDlg').open) renderGallery(); });   // another tab changed the presets
+window.addEventListener('hashchange', openLink);
+window.addEventListener('keydown', e => { if (e.key === 'Escape' && mqMobile.matches && !document.querySelector('dialog[open]')) setDrawer(false); });
 (function () {                                   // swipe the drawer handle down to close
   const g = $('grab'), pn = $('panel'); let y0 = null;
   g.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; y0 = e.clientY; try { g.setPointerCapture(e.pointerId); } catch (_) {} });
@@ -744,14 +1050,16 @@ window.addEventListener('keydown', e => { if (e.key === 'Escape' && mqMobile.mat
 })();
 setTimeout(() => $('help').classList.add('faded'), 9000);   // phones only (the class has no effect on desktop)
 window.addEventListener('keydown', e => {
+  if (document.querySelector('dialog[open]')) return;   // typing a preset name, or browsing presets
   if (/^(TEXTAREA|INPUT|SELECT)$/.test(e.target.tagName) && e.key !== 'Escape') { if (e.target.type !== 'range' && e.target.tagName !== 'SELECT') return; }
   if (e.key === ' ') { e.preventDefault(); paused = !paused; $('pause').checked = paused; }
   else if (e.key === 'r' || e.key === 'R') randomise();
   else if (e.key === 'h' || e.key === 'H') togglePanel();
 });
 
-buildGlobalPanel(); setShape('ribbon'); syncSliders(); resize(); applyQuality();
-window.ShapeLab = { SHAPES, get P() { return P; }, G, get shape() { return shapeKey; }, setShape: (k, p) => { setShape(k, p); syncSliders(); }, setPreset: n => { setPreset(n); syncSliders(); }, randomise, settingsJSON,
+buildGlobalPanel(); setShape('ribbon'); syncSliders(); applyTheme(); resize(); applyQuality(); openLink();
+window.ShapeLab = { SHAPES, get P() { return P; }, G, get shape() { return shapeKey; }, setShape: (k, p) => { setShape(k, p); syncSliders(); }, setPreset: n => { setPreset(n); syncSliders(); }, randomise, settingsJSON, shareURL, encodeLink, reloadForUpdate,
+  get theme() { return theme; }, get themeMode() { return themeMode; }, setTheme,
   get quality() { return quality; }, setQuality: q => setQuality(q, false),
   freeze(t) { paused = true; $('pause').checked = true; clockT = t || 0; dirty = true; }, view, setSpin: v => { spin = v; } };
 requestAnimationFrame(frame);
@@ -759,6 +1067,13 @@ requestAnimationFrame(frame);
 </script>
 <script>
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+  // When a new version activates while this page is open, reload into it (keeping the current shape) so the
+  // page never keeps running old code. Skipped on the very first install, when there was no old version.
+  var hadController = !!navigator.serviceWorker.controller, reloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', function () {
+    if (!hadController || reloading) return; reloading = true;
+    if (window.ShapeLab) window.ShapeLab.reloadForUpdate();
+  });
   window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
 }
 </script>
