@@ -56,9 +56,10 @@
   #panel.hidden { display:none; }
   h1 { font-size:13px; letter-spacing:.18em; text-transform:uppercase; margin:2px 0 8px; font-weight:600; color:var(--strong); }
   h2 { font-size:10px; letter-spacing:.16em; text-transform:uppercase; color:var(--dim); margin:14px 0 4px; font-weight:600; border-top:1px solid var(--line); padding-top:8px; }
-  select,button,textarea,input[type=text] { background:var(--ctl); color:var(--fg); border:1px solid var(--ctl-line); border-radius:3px; font:inherit; padding:4px 7px; }
+  select,button,textarea,input[type=text],input[type=number] { background:var(--ctl); color:var(--fg); border:1px solid var(--ctl-line); border-radius:3px; font:inherit; padding:4px 7px; }
   select { width:100%; margin:2px 0 4px; }
   button { cursor:pointer; } button:hover { border-color:var(--acc); color:var(--strong); }
+  [hidden] { display:none !important; }   /* author display rules (.row, progress...) must not override hidden */
   .row { display:flex; gap:5px; margin:4px 0; } .row > * { flex:1; }
   .p { margin:5px 0 1px; } .p label { display:flex; justify-content:space-between; color:var(--label); }
   .p label span.v { color:var(--acc); font-variant-numeric:tabular-nums; }
@@ -91,7 +92,7 @@
   dialog.sheet::backdrop { background:var(--backdrop); }
   .sheet h3 { margin:0; font-size:11px; letter-spacing:.16em; text-transform:uppercase; color:var(--dim); font-weight:600; }
   .sheet-head { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:0 0 10px; }
-  .sheet label.f { display:block; color:var(--label); margin:10px 0 3px; }
+  .sheet .f { display:block; color:var(--label); margin:10px 0 3px; }
   input[type=text] { width:100%; }
   button.primary { border-color:var(--acc); color:var(--strong); background:var(--ctl-on); }
   button.danger, button.danger:hover { border-color:var(--bad); color:var(--bad); }
@@ -104,6 +105,18 @@
   .card .nm { margin:6px 2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .card input[type=text] { margin:4px 0; }
   .card .acts { display:flex; gap:5px; } .card .acts button { flex:1; min-width:0; padding-left:4px; padding-right:4px; }
+
+  /* ---- poster sheet ---- */
+  .pv { height:210px; display:flex; align-items:center; justify-content:center; margin:2px 0 4px; }
+  .pv canvas { display:block; max-width:100%; max-height:100%; border:1px solid var(--line); border-radius:4px; background:var(--bg); }
+  .pv canvas.tr { background:repeating-conic-gradient(var(--ctl-line) 0 25%, var(--ctl) 0 50%) 0 0 / 14px 14px; }
+  .pv-size { text-align:center; margin:0 0 4px; }
+  input[type=number] { width:100%; min-width:0; }
+  .row .x { flex:0 0 auto; align-self:center; color:var(--dim); }
+  #pCapOpts .seg { margin-top:0; }
+  progress { display:block; width:100%; height:8px; margin:10px 0 2px; accent-color:var(--acc); }
+  #pStatus { min-height:1.35em; margin:6px 0 2px; color:var(--label); }
+  #pStatus.bad { color:var(--bad); }
 
   /* ---- phones: controls become a slide-up drawer, canvas stays full screen ---- */
   @media (max-width:760px), (max-height:520px) and (pointer:coarse) {
@@ -120,7 +133,7 @@
     #grab span { font-size:10px; letter-spacing:.16em; text-transform:uppercase; color:var(--dim); font-weight:600; }
     #grab button { padding:7px 16px; min-height:44px; }
     h1 { font-size:14px; }
-    select,button,textarea,input[type=text] { font-size:16px; padding:10px 12px; border-radius:6px; }
+    select,button,textarea,input[type=text],input[type=number] { font-size:16px; padding:10px 12px; border-radius:6px; }
     select { margin:4px 0 8px; }
     .row, .seg { gap:8px; margin:8px 0; }
     .p { margin:12px 0 2px; } .p label { font-size:13px; }
@@ -145,7 +158,8 @@
     dialog.sheet { width:100%; margin:auto 0 0; max-height:88vh; max-height:88dvh; border-width:1px 0 0; border-radius:14px 14px 0 0;
                    padding:14px 16px calc(18px + env(safe-area-inset-bottom)); }
     .sheet h3 { font-size:12px; }
-    .sheet label.f { font-size:14px; margin-top:14px; }
+    .sheet .f { font-size:14px; margin-top:14px; }
+    .pv { height:180px; }
     #saveThumb { width:160px; height:160px; }
     .gal { grid-template-columns:repeat(auto-fill, minmax(140px, 1fr)); gap:12px; }
     .card .nm { font-size:14px; }
@@ -162,12 +176,13 @@
   <select id="shape"></select>
   <div class="row"><select id="preset"></select></div>
   <div class="row"><button id="rand">Randomise</button><button id="reset">Reset shape</button></div>
-  <div class="row"><button id="share" type="button">Share</button><button id="save" type="button">Save</button><button id="saved" type="button">My presets</button></div>
+  <div class="row"><button id="share" type="button">Share</button><button id="poster" type="button">Poster</button></div>
+  <div class="row"><button id="save" type="button">Save</button><button id="saved" type="button">My presets</button></div>
   <div id="shapeParams"></div>
 
   <h2>Colour &amp; line</h2>
   <div id="globalParams"></div>
-  <label class="chk"><input type="checkbox" id="glowOn" checked> Additive glow</label>
+  <label class="chk"><input type="checkbox" id="glowOn"> Additive glow</label>
   <label class="chk"><input type="checkbox" id="pause"> Pause (Space)</label>
 
   <h2>Theme</h2>
@@ -180,6 +195,8 @@
 
   <h2>Settings</h2>
   <div class="row"><button id="copy">Copy settings</button><button id="load">Load JSON</button></div>
+  <div class="row"><button id="loadPoster" type="button">Load from poster</button></div>
+  <input type="file" id="posterFile" accept="image/png" hidden>
   <textarea id="json" spellcheck="false" placeholder="Settings JSON appears here. Paste JSON and press Load to restore."></textarea>
   <div id="msg"></div>
 </div>
@@ -199,6 +216,41 @@
   <div class="sheet-head"><h3 id="galTitle">My presets</h3><button type="button" id="galClose">Close</button></div>
   <div id="galGrid" class="gal"></div>
   <p class="hint" id="galHint">Tap a thumbnail to load it. Presets are kept on this device and work offline.</p>
+</dialog>
+<dialog id="posterDlg" class="sheet" aria-labelledby="posterTitle">
+  <div class="sheet-head"><h3 id="posterTitle">Poster</h3><button type="button" id="posterClose">Close</button></div>
+  <div class="pv" id="pvBox"><canvas id="pvCanvas" width="2" height="2" role="img" aria-label="Preview of the poster"></canvas></div>
+  <div class="hint pv-size" id="pvSize"></div>
+  <label class="f" for="pSize">Size</label>
+  <select id="pSize">
+    <option value="igpost">Instagram post 4:5 &middot; 2160 &times; 2700</option> &middot; 1290 &times; 2796</option>
+    <option value="desktop">Desktop wallpaper &middot; 3840 &times; 2160</option>
+    <option value="square">Square artwork &middot; 3000 &times; 3000</option>
+    <option value="a3">A3 print, 300 dpi &middot; 3508 &times; 4961</option>
+    <option value="a2">A2 print, 300 dpi &middot; 4961 &times; 7016</option>
+    <option value="custom">Custom size&hellip;</option>
+  </select>
+  <div id="pCustom">
+    <div class="row"><input id="pW" type="number" inputmode="numeric" min="64" max="8192" step="1" aria-label="Width in pixels"><span class="x">&times;</span><input id="pH" type="number" inputmode="numeric" min="64" max="8192" step="1" aria-label="Height in pixels"></div>
+    <div class="hint">64 to 8192 px per side. If this device runs short of memory, ShapeLab makes the biggest size it can.</div>
+  </div>
+  <div class="f" id="pThemeL">Theme</div>
+  <div class="seg" id="pTheme" role="group" aria-labelledby="pThemeL"><button type="button" data-v="current">Current</button><button type="button" data-v="dark">Dark</button><button type="button" data-v="light">Light</button></div>
+  <div class="f" id="pBgL">Background</div>
+  <div class="seg" id="pBg" role="group" aria-labelledby="pBgL"><button type="button" data-v="solid">Solid</button><button type="button" data-v="transparent">Transparent</button></div>
+  <div class="f" id="pFrameL">Framing</div>
+  <div class="seg" id="pFrame" role="group" aria-labelledby="pFrameL"><button type="button" data-v="fit">Fit</button><button type="button" data-v="fill">Fill</button></div>
+  <div class="p"><label for="pMargin"><span>Margin</span><span class="v" id="pMarginV"></span></label><input type="range" id="pMargin" min="0" max="30" step="1"></div>
+  <label class="chk"><input type="checkbox" id="pCap"> Caption</label>
+  <div id="pCapOpts">
+    <div class="seg" id="pCapText" role="group" aria-label="Caption text"><button type="button" data-v="name">Shape name</button><button type="button" data-v="custom">Custom</button></div>
+    <input id="pCapCustom" type="text" maxlength="80" autocomplete="off" placeholder="Caption text" aria-label="Custom caption">
+  </div>
+  <progress id="pBar" max="1" hidden></progress>
+  <div id="pStatus" role="status" aria-live="polite"></div>
+  <div class="row"><button type="button" id="pExport" class="primary">Export PNG</button><button type="button" id="pCancel" hidden>Cancel</button></div>
+  <div class="row" id="pDone" hidden><button type="button" id="pShare" class="primary">Share image</button><button type="button" id="pDownload">Download</button></div>
+  <p class="hint">Exports exactly what is on screen when you press Export. The settings are saved inside the PNG, so Load from poster can reopen it.</p>
 </dialog>
 <div id="help"><span class="help-d">Drag = orbit &middot; Wheel = zoom &middot; Double-click = reset view &middot; Space = pause &middot; R = randomise &middot; H = hide panel<br>Copy settings gives JSON you can hand to Claude Code to rebuild the shape in TouchDesigner.</span><span class="help-t">One finger = orbit &middot; Pinch = zoom &middot; Double-tap = reset view</span></div>
 
@@ -543,7 +595,7 @@ const GLOBALS = [
   F('glow','Glow strength',0,1,0.01,0.7,0)
 ];
 const G = {}; GLOBALS.forEach(p => G[p.key] = p.def);
-G.glowOn = true;
+G.glowOn = false;   // off by default; links without g.glowOn (older ones) still open with glow on
 
 /* ------------------------------------------------------------ state */
 let shapeKey = 'ribbon', P = {}, paused = false, clockT = 0, last = performance.now(), dirty = true;
@@ -735,13 +787,14 @@ cv.addEventListener('dblclick', resetView);
 /* colour LUT */
 const lut = new Uint8Array(256 * 3);
 function hsl2rgb(h, s, l) { h = ((h % 1) + 1) % 1; const a = s * Math.min(l, 1 - l); const f = n => { const k = (n + h * 12) % 12; return l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)); }; return [f(0), f(8), f(4)]; }
-function buildLUT(t) {
+function buildLUT(t, th, out, g) {   // th / out / g default to the live theme, LUT and settings (posters pass their own)
+  th = th || theme; out = out || lut; g = g || G;
   for (let i = 0; i < 256; i++) {
-    const h = G.hue + G.hueSpan * (i / 255) + G.hueDrift * t, s = G.saturation;
-    if (theme === 'light') {   // ink = black blended toward the hue; the material subtracts (1 - ink) from the light background
-      const c = hsl2rgb(h, 1, 0.42); for (let k = 0; k < 3; k++) lut[i*3+k] = Math.round(255 * (1 - c[k] * s));
+    const h = g.hue + g.hueSpan * (i / 255) + g.hueDrift * t, s = g.saturation;
+    if (th === 'light') {   // ink = black blended toward the hue; the material subtracts (1 - ink) from the light background
+      const c = hsl2rgb(h, 1, 0.42); for (let k = 0; k < 3; k++) out[i*3+k] = Math.round(255 * (1 - c[k] * s));
     } else {
-      const c = hsl2rgb(h, 1, 0.58); for (let k = 0; k < 3; k++) lut[i*3+k] = Math.round(255 * (1 + (c[k] - 1) * s));
+      const c = hsl2rgb(h, 1, 0.58); for (let k = 0; k < 3; k++) out[i*3+k] = Math.round(255 * (1 + (c[k] - 1) * s));
     }
   }
 }
@@ -832,7 +885,7 @@ function encodeLink() {
     else if (num(v) !== num(p.def)) q.push(p.key + '=' + num(v));
   });
   GLOBALS.forEach(p => { if (num(G[p.key]) !== num(p.def)) q.push('g.' + p.key + '=' + num(G[p.key])); });
-  if (!G.glowOn) q.push('g.glowOn=0');
+  q.push('g.glowOn=' + (G.glowOn ? 1 : 0));   // always written: the app default is off, old links default to on
   return q.join('&');
 }
 function parseLink(hash) {   // '#v=1&s=knot&p=3&g.hue=0.2' -> {v, s, p, g} of raw strings; null if it is not a ShapeLab link
@@ -1017,6 +1070,408 @@ function reloadForUpdate() {   // a new version took over: reload into it, carry
   location.reload();
 }
 
+/* ------------------------------------------------------------ poster export
+   Renders the frame that was on screen when Export was pressed, offscreen, at any size:
+   - WebGL only draws 1 px lines, so posters draw each segment as a screen-space quad whose width grows with the
+     poster. A print then carries the same weight of line as the screen instead of hairlines. Same blending as the
+     screen: additive for dark, subtractive for light.
+   - Tiles no bigger than the GPU allows (and at most posterTest.tile px, to keep GPU memory low on phones) are
+     rendered by a separate offscreen renderer and stitched on a 2D canvas. The visible canvas is never resized.
+   - The glow is the screen's glow (blur + brightness, screen / multiply), scaled to the poster.
+   - The share-link settings are stored in the PNG as a tEXt chunk with keyword "ShapeLab". */
+const POSTER_SIZES = { igpost: [2160, 2700], igstory: [2160, 3840], phone: [1290, 2796], desktop: [3840, 2160], square: [3000, 3000], a3: [3508, 4961], a2: [4961, 7016] };
+const POSTER_MAX = 8192, POSTER_MIN = 64, POSTER_KEY = 'shapelab.poster', PNG_KEYWORD = 'ShapeLab';
+const posterTest = { tile: 2048, maxArea: Infinity, lastError: null, trace: null };   // test hooks: smaller tiles, a pretend memory limit, timings
+const ptrace = label => { if (posterTest.trace) posterTest.trace.push([label, Math.round(performance.now())]); };
+function cleanPoster(o) {
+  o = o && typeof o === 'object' ? o : {};
+  const pick = (v, list, d) => list.indexOf(v) >= 0 ? v : d;
+  const side = (v, d) => { v = Math.round(Number(v)); return Number.isFinite(v) ? Math.min(POSTER_MAX, Math.max(POSTER_MIN, v)) : d; };
+  const m = Math.round(Number(o.margin));
+  return { size: pick(o.size, Object.keys(POSTER_SIZES).concat('custom'), 'phone'), w: side(o.w, 2400), h: side(o.h, 2400),
+    theme: pick(o.theme, ['current', 'dark', 'light'], 'current'), bg: pick(o.bg, ['solid', 'transparent'], 'solid'),
+    frame: pick(o.frame, ['fit', 'fill'], 'fit'), margin: Number.isFinite(m) ? Math.min(30, Math.max(0, m)) : 8,
+    caption: o.caption === true, capText: pick(o.capText, ['name', 'custom'], 'name'), capCustom: typeof o.capCustom === 'string' ? o.capCustom.slice(0, 80) : '' };
+}
+let popts = (() => { try { return cleanPoster(JSON.parse(store.get(POSTER_KEY))); } catch (e) { return cleanPoster(null); } })();
+const posterDims = o => o.size === 'custom' ? [o.w, o.h] : POSTER_SIZES[o.size];
+const posterTheme = o => o.theme === 'current' ? theme : o.theme;
+
+function posterSnapshot() {   // everything the poster needs, copied now: the animation keeps running while tiles render
+  const n = nv - (nv & 1);
+  return { pos: pos.slice(0, n * 3), u: uArr.slice(0, n), t: clockT, rx: view.rx, ry: view.ry + spin, dist: view.dist, G: Object.assign({}, G),
+    key: shapeKey, name: SHAPES[shapeKey].name, link: encodeLink(), sw: renderer.domElement.width, sh: renderer.domElement.height, pr: renderer.getPixelRatio() };
+}
+function tanBounds(snap, d) {   // the shape's bounding box in tangent units (x / depth), camera at distance d
+  const e = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(snap.rx, snap.ry, 0, 'YXZ')).elements, p = snap.pos;
+  let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
+  for (let i = 0; i < p.length; i += 3) {
+    const x = p[i], y = p[i+1], z = p[i+2], depth = d - (e[2]*x + e[6]*y + e[10]*z);
+    if (depth < 0.06) continue;
+    const u = (e[0]*x + e[4]*y + e[8]*z) / depth, v = (e[1]*x + e[5]*y + e[9]*z) / depth;
+    if (u < u0) u0 = u; if (u > u1) u1 = u; if (v < v0) v0 = v; if (v > v1) v1 = v;
+  }
+  if (!(u1 >= u0 && v1 >= v0)) { u0 = v0 = -0.4; u1 = v1 = 0.4; }
+  return { u0, u1, v0, v1 };
+}
+function posterFrame(snap, W, H, frame, margin) {
+  const A = W / H, d = snap.dist * (A < 1 ? 1 / A : 1);   // same camera distance rule as the screen uses for this aspect
+  const b = tanBounds(snap, d), bw = Math.max(1e-4, b.u1 - b.u0), bh = Math.max(1e-4, b.v1 - b.v0);
+  const grow = 1 / (1 - 2 * Math.min(0.45, margin / 100));
+  const hw = (frame === 'fill' ? Math.min(bw / 2, bh / 2 * A) : Math.max(bw / 2, bh / 2 * A)) * grow;
+  // line weight: the shape's size in poster px over its size on screen, where a line is 1 device px wide
+  const sA = snap.sw / snap.sh, sb = tanBounds(snap, snap.dist * (sA < 1 ? 1 / sA : 1));
+  const onScreen = Math.max(sb.u1 - sb.u0, sb.v1 - sb.v0) * snap.sh / (2 * Math.tan(21 * D2R));
+  const onPoster = Math.max(bw, bh) * W / (2 * hw);
+  const scale = onPoster / Math.max(1, onScreen);
+  return { d, uc: (b.u0 + b.u1) / 2, vc: (b.v0 + b.v1) / 2, hw, hh: hw / A, scale, glowPx: 7 * snap.pr * scale };
+}
+function posterGeometry(snap, th) {   // 4 vertices per segment, pushed apart in the vertex shader
+  const L = new Uint8Array(768); buildLUT(snap.t, th, L, snap.G);
+  const p = snap.pos, u = snap.u, ns = u.length >> 1, SIDE = [1, -1, -1, 1];
+  const P3 = new Float32Array(ns * 12), O3 = new Float32Array(ns * 12), S = new Float32Array(ns * 4), C = new Uint8Array(ns * 12), I = new Uint32Array(ns * 6);
+  for (let s = 0; s < ns; s++) {
+    for (let j = 0; j < 4; j++) {
+      const v = s * 4 + j, o = v * 3, me = j < 2 ? 2 * s : 2 * s + 1, ot = j < 2 ? 2 * s + 1 : 2 * s;
+      P3[o] = p[me*3]; P3[o+1] = p[me*3+1]; P3[o+2] = p[me*3+2]; O3[o] = p[ot*3]; O3[o+1] = p[ot*3+1]; O3[o+2] = p[ot*3+2];
+      S[v] = SIDE[j];
+      const uu = u[me], li = (((uu < 0 ? 0 : uu > 1 ? 1 : uu) * 255) | 0) * 3; C[o] = L[li]; C[o+1] = L[li+1]; C[o+2] = L[li+2];
+    }
+    const i = s * 6, v0 = s * 4; I[i] = v0; I[i+1] = v0 + 1; I[i+2] = v0 + 2; I[i+3] = v0 + 1; I[i+4] = v0 + 3; I[i+5] = v0 + 2;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(P3, 3)); g.setAttribute('other', new THREE.BufferAttribute(O3, 3));
+  g.setAttribute('side', new THREE.BufferAttribute(S, 1)); g.setAttribute('ink', new THREE.BufferAttribute(C, 3, true)); g.setIndex(new THREE.BufferAttribute(I, 1));
+  return g;
+}
+function posterMaterial(th) {
+  const m = new THREE.ShaderMaterial({
+    uniforms: { res: { value: new THREE.Vector2(1, 1) }, width: { value: 1 }, opacity: { value: 0.5 } },
+    vertexShader: [
+      'attribute vec3 other; attribute float side; attribute vec3 ink; uniform vec2 res; uniform float width; varying vec3 vInk;',
+      'void main() {',
+      '  mat4 mvp = projectionMatrix * modelViewMatrix; vec4 a = mvp * vec4(position, 1.0), b = mvp * vec4(other, 1.0);',
+      '  vec2 d = (b.xy / b.w - a.xy / a.w) * res; float l = length(d);',
+      '  vec2 n = l > 1e-5 ? vec2(-d.y, d.x) / l : vec2(0.0, 1.0);',
+      '  a.xy += n * side * width / res * a.w;   // half the width each side, in pixels',
+      '  vInk = ink; gl_Position = a;',
+      '}'].join('\n'),
+    fragmentShader: 'uniform float opacity; varying vec3 vInk;\nvoid main() { gl_FragColor = vec4(vInk, opacity);\n#include <colorspace_fragment>\n}',
+    transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide
+  });
+  if (th === 'light') { m.blending = THREE.CustomBlending; m.blendEquation = THREE.ReverseSubtractEquation; m.blendSrc = THREE.SrcAlphaFactor; m.blendDst = THREE.OneFactor; }
+  else m.blending = THREE.AdditiveBlending;
+  return m;
+}
+let posterGL = null;   // offscreen renderer, kept while the sheet is open
+function posterRenderer() {
+  if (posterGL && !posterGL.getContext().isContextLost()) return posterGL;
+  posterGL = new THREE.WebGLRenderer({ canvas: document.createElement('canvas'), antialias: true, alpha: false, preserveDrawingBuffer: true });
+  posterGL.setPixelRatio(1);
+  return posterGL;
+}
+function dropPosterRenderer() { if (!posterGL) return; try { posterGL.dispose(); posterGL.forceContextLoss(); } catch (e) {} posterGL = null; }
+const mkCanvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+const freeCanvas = c => { if (c) { c.width = 0; c.height = 0; } };   // lets Safari hand the memory back straight away
+function allocCanvas(W, H) {   // a W x H canvas that really works, or null (phones can't make very big ones)
+  if (W * H > posterTest.maxArea) return null;
+  try {
+    const c = mkCanvas(W, H), x = c.getContext('2d', { willReadFrequently: true }); if (!x) { freeCanvas(c); return null; }   // CPU-backed: reading it back later never stalls on one big GPU copy
+    x.fillStyle = '#f00'; x.fillRect(W - 1, H - 1, 1, 1);
+    const ok = x.getImageData(W - 1, H - 1, 1, 1).data[0] === 255; x.clearRect(W - 1, H - 1, 1, 1);
+    if (!ok) { freeCanvas(c); return null; }
+    return c;
+  } catch (e) { return null; }
+}
+let filterOK;
+function canFilter() {   // canvas filters (Safari only gained them recently)
+  if (filterOK === undefined) {
+    try { const x = mkCanvas(9, 9).getContext('2d'); x.filter = 'blur(2px)'; x.fillStyle = '#fff'; x.fillRect(4, 4, 1, 1); filterOK = x.getImageData(1, 4, 1, 1).data[3] > 0; }
+    catch (e) { filterOK = false; }
+  }
+  return filterOK;
+}
+function shrink(src, w, h, sw, sh) {   // downscale (the top-left sw x sh of src) by halving, so pixels are averaged, not skipped
+  let cur = src, cw = sw || src.width, ch = sh || src.height;
+  while (cw / 2 >= w && ch / 2 >= h) {
+    const n = mkCanvas(Math.max(1, Math.round(cw / 2)), Math.max(1, Math.round(ch / 2)));
+    n.getContext('2d').drawImage(cur, 0, 0, cw, ch, 0, 0, n.width, n.height); if (cur !== src) freeCanvas(cur); cur = n; cw = n.width; ch = n.height;
+  }
+  const out = mkCanvas(Math.max(1, w), Math.max(1, h)), x = out.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(cur, 0, 0, cw, ch, 0, 0, out.width, out.height);
+  if (cur !== src) freeCanvas(cur);
+  return out;
+}
+const glowFactor = blurPx => Math.min(0.5, 6 / Math.max(1, blurPx));   // work where the blur is ~6 px: it looks the same and is cheap
+async function posterGlow(ctx, small, W, H, th, g, blurPx, job) {   // the screen glow; small = the poster shrunk by glowFactor
+  const gw = small.width, gh = small.height, r = blurPx * glowFactor(blurPx), soft = mkCanvas(gw, gh), b = soft.getContext('2d');
+  if (canFilter()) {
+    b.filter = 'blur(' + r.toFixed(2) + 'px) ' + (th === 'light' ? 'invert(1) brightness(1.9) invert(1)' : 'brightness(1.9)');
+    b.drawImage(small, 0, 0);
+  } else {   // no canvas filters: blur by down- and up-scaling, brighten (or darken) by compositing the image on itself
+    const q = Math.max(1, r), tiny = shrink(small, Math.max(1, Math.round(gw / q)), Math.max(1, Math.round(gh / q)));
+    b.imageSmoothingQuality = 'high'; b.drawImage(tiny, 0, 0, gw, gh);
+    b.globalAlpha = 0.9; b.globalCompositeOperation = th === 'light' ? 'multiply' : 'lighter'; b.drawImage(tiny, 0, 0, gw, gh);
+    freeCanvas(tiny);
+  }
+  const rows = Math.max(1, Math.floor((1 << 20) / W));   // composite in strips so no single step is long
+  for (let y = 0; y < H; y += rows) {
+    if (job.cancelled) { freeCanvas(soft); throw { cancelled: true }; }
+    ctx.save(); ctx.beginPath(); ctx.rect(0, y, W, Math.min(rows, H - y)); ctx.clip();
+    ctx.globalAlpha = g.glow; ctx.globalCompositeOperation = th === 'light' ? 'multiply' : 'screen';
+    ctx.imageSmoothingQuality = 'low'; ctx.drawImage(soft, 0, 0, W, H); ctx.restore();   // bilinear is plenty for a blurred image
+    flush(ctx); await yieldUI();
+  }
+  freeCanvas(soft);
+}
+const flush = ctx => { ctx.getImageData(0, 0, 1, 1); };   // the 2D canvas defers drawing until read: do the work now, a step at a time
+const yieldUI = () => new Promise(r => { let done = false; const go = () => { if (!done) { done = true; r(); } }; requestAnimationFrame(() => setTimeout(go, 0)); setTimeout(go, 50); });
+async function posterAlpha(ctx, W, H, th, job, tick) {
+  // On black, additive light becomes colour with alpha = its brightest channel; on white, subtractive ink becomes
+  // alpha = its strongest absorption. Either way the PNG looks identical laid over black (dark) or white (light).
+  const rows = Math.max(1, Math.floor((1 << 20) / W));
+  for (let y = 0; y < H; y += rows) {
+    if (job.cancelled) throw { cancelled: true };
+    const h = Math.min(rows, H - y), img = ctx.getImageData(0, y, W, h), d = img.data;
+    if (th === 'light') {
+      for (let i = 0; i < d.length; i += 4) {
+        const r = 255 - d[i], g = 255 - d[i+1], b = 255 - d[i+2], a = r > g ? (r > b ? r : b) : (g > b ? g : b);
+        if (a === 0) { d[i+3] = 0; continue; }
+        d[i] = 255 - r * 255 / a; d[i+1] = 255 - g * 255 / a; d[i+2] = 255 - b * 255 / a; d[i+3] = a;
+      }
+    } else {
+      for (let i = 0; i < d.length; i += 4) {
+        const r = d[i], g = d[i+1], b = d[i+2], a = r > g ? (r > b ? r : b) : (g > b ? g : b);
+        if (a === 0) { d[i+3] = 0; continue; }
+        d[i] = r * 255 / a; d[i+1] = g * 255 / a; d[i+2] = b * 255 / a; d[i+3] = a;
+      }
+    }
+    ctx.putImageData(img, 0, y); tick((y + h) / H); await yieldUI();
+  }
+}
+function posterCaption(ctx, W, H, th, text, margin) {
+  text = String(text || '').trim(); if (!text) return;
+  const s = Math.min(W, H), pad = Math.round(s * Math.max(0.035, margin / 100 * 0.5));
+  let fs = Math.max(9, Math.round(s * 0.018));
+  ctx.save(); ctx.textAlign = 'right'; ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = th === 'light' ? 'rgba(27,31,39,.72)' : 'rgba(216,221,230,.72)';
+  const setFont = () => { ctx.font = '600 ' + fs + 'px "Segoe UI", system-ui, sans-serif'; if ('letterSpacing' in ctx) ctx.letterSpacing = (fs * 0.08).toFixed(1) + 'px'; };
+  setFont(); const room = W - 2 * pad, tw = ctx.measureText(text).width;
+  if (tw > room) { fs = Math.max(6, Math.floor(fs * room / tw)); setFont(); }
+  ctx.fillText(text, W - pad, H - pad); ctx.restore();
+}
+async function renderPoster(snap, W, H, o, job, tick) {   // -> a W x H canvas; throws {memory:true} if the device can't
+  const th = posterTheme(o), clear = o.bg === 'transparent' ? (th === 'light' ? 0xffffff : 0x000000) : THEMES[th].bg;
+  ptrace('alloc'); const out = allocCanvas(W, H); if (!out) throw { memory: true };
+  let geo = null, mtl = null, small = null; ptrace('alloc done');
+  try {
+    const ctx = out.getContext('2d'), F = posterFrame(snap, W, H, o.frame, o.margin), r = posterRenderer(), gl = r.getContext();
+    const lim = Math.min(r.capabilities.maxTextureSize, gl.getParameter(gl.MAX_RENDERBUFFER_SIZE), ...gl.getParameter(gl.MAX_VIEWPORT_DIMS));
+    const T = Math.max(256, Math.min(posterTest.tile, lim)), tw = Math.min(T, W), th2 = Math.min(T, H), cols = Math.ceil(W / tw), rows = Math.ceil(H / th2);
+    const steps = cols * rows + (o.bg === 'transparent' ? 2 : 1); let done = 0;
+    r.setSize(tw, th2, false); r.setClearColor(clear, 1);
+    geo = posterGeometry(snap, th); mtl = posterMaterial(th); ptrace('geometry');
+    mtl.uniforms.res.value.set(tw, th2); mtl.uniforms.width.value = Math.max(1, F.scale);
+    mtl.uniforms.opacity.value = snap.G.opacity * Math.min(1, F.scale);   // thinner than 1 px: keep 1 px, fade instead
+    const glowing = snap.G.glowOn && snap.G.glow > 0, gf = glowFactor(F.glowPx);
+    small = glowing ? mkCanvas(Math.max(2, Math.round(W * gf)), Math.max(2, Math.round(H * gf))) : null;
+    const sctx = small && small.getContext('2d');
+    const sc = new THREE.Scene(), grp = new THREE.Group(), mesh = new THREE.Mesh(geo, mtl);
+    grp.rotation.order = 'YXZ'; grp.rotation.set(snap.rx, snap.ry, 0); mesh.frustumCulled = false; grp.add(mesh); sc.add(grp);
+    const near = 0.05, cam = new THREE.PerspectiveCamera(42, W / H, near, 100); cam.position.set(0, 0, F.d); cam.lookAt(0, 0, 0);
+    const L0 = F.uc - F.hw, T0 = F.vc + F.hh, du = 2 * F.hw / W, dv = 2 * F.hh / H;
+    for (let ty = 0; ty < rows; ty++) for (let tx = 0; tx < cols; tx++) {
+      if (job.cancelled) throw { cancelled: true };
+      const x0 = tx * tw, y0 = ty * th2, cw = Math.min(tw, W - x0), ch = Math.min(th2, H - y0);
+      cam.projectionMatrix.makePerspective((L0 + x0 * du) * near, (L0 + (x0 + tw) * du) * near, (T0 - y0 * dv) * near, (T0 - (y0 + th2) * dv) * near, near, 100);
+      cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
+      r.render(sc, cam);
+      if (gl.isContextLost()) throw { memory: true };
+      ctx.drawImage(r.domElement, 0, 0, cw, ch, x0, y0, cw, ch);
+      if (sctx) {   // the glow's source, built a tile at a time
+        const sx = Math.round(x0 * gf), sy = Math.round(y0 * gf), t = shrink(r.domElement, Math.round((x0 + cw) * gf) - sx, Math.round((y0 + ch) * gf) - sy, cw, ch);
+        sctx.drawImage(t, sx, sy); freeCanvas(t);
+      }
+      flush(ctx); ptrace('tile');
+      tick(++done / steps); await yieldUI();
+    }
+    if (small) await posterGlow(ctx, small, W, H, th, snap.G, F.glowPx, job);
+    ptrace('glow'); tick(++done / steps); await yieldUI();
+    if (o.bg === 'transparent') await posterAlpha(ctx, W, H, th, job, f => tick((done + f) / steps));
+    if (o.caption) posterCaption(ctx, W, H, th, o.capText === 'custom' && o.capCustom.trim() ? o.capCustom : snap.name, o.margin);
+    return out;
+  } catch (e) { freeCanvas(out); throw e; }
+  finally { if (geo) geo.dispose(); if (mtl) mtl.dispose(); freeCanvas(small); }
+}
+
+/* PNG writing. encodePNG() reads the canvas in strips and compresses them with the browser's own deflate
+   (CompressionStream), yielding between strips, so even an A2 poster never blocks the page for long. canvas.toBlob()
+   would copy the whole canvas in one go (and Safari encodes on the main thread), so it is only the fallback.
+   The share-link settings go in a tEXt chunk with keyword PNG_KEYWORD; readPngText() walks the chunks to find it. */
+let crcTable = null;
+function crc32(bytes, c) {
+  if (!crcTable) { crcTable = new Uint32Array(256); for (let n = 0; n < 256; n++) { let k = n; for (let j = 0; j < 8; j++) k = k & 1 ? 0xEDB88320 ^ (k >>> 1) : k >>> 1; crcTable[n] = k >>> 0; } }
+  c = c === undefined ? 0xFFFFFFFF : c;
+  for (let i = 0; i < bytes.length; i++) c = crcTable[(c ^ bytes[i]) & 255] ^ (c >>> 8);
+  return c;
+}
+const latin1 = s => Uint8Array.from(String(s), ch => { const c = ch.charCodeAt(0); return c < 256 ? c : 63; });
+function pngChunk(type, data) {
+  const c = new Uint8Array(12 + data.length), dv = new DataView(c.buffer);
+  dv.setUint32(0, data.length); c.set(latin1(type), 4); c.set(data, 8);
+  dv.setUint32(8 + data.length, (crc32(c.subarray(4, 8 + data.length)) ^ 0xFFFFFFFF) >>> 0);
+  return c;
+}
+const PNG_SIG = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
+const textChunk = (key, text) => pngChunk('tEXt', latin1(key + '\0' + text));
+async function encodePNG(canvas, opaque, text, job, tick) {   // -> Blob, or null if this browser can't stream-compress
+  if (typeof CompressionStream === 'undefined') return null;
+  const W = canvas.width, H = canvas.height, ctx = canvas.getContext('2d'), bpp = opaque ? 3 : 4, stride = W * bpp;
+  const cs = new CompressionStream('deflate'), writer = cs.writable.getWriter(), reader = cs.readable.getReader(), parts = [];
+  const pump = (async () => { for (;;) { const r = await reader.read(); if (r.done) return; parts.push(r.value); } })();
+  const rows = Math.max(1, Math.floor((1 << 20) / W));
+  try {
+    for (let y = 0; y < H; y += rows) {
+      if (job.cancelled) throw { cancelled: true };
+      const h = Math.min(rows, H - y), d = ctx.getImageData(0, y, W, h).data, out = new Uint8Array(h * (stride + 1));
+      for (let r = 0; r < h; r++) {   // filter type 1 (Sub): each byte minus the same channel one pixel left
+        const o = r * (stride + 1) + 1, s0 = r * W * 4; out[o - 1] = 1;
+        for (let x = 0, prev0 = 0, prev1 = 0, prev2 = 0, prev3 = 0; x < W; x++) {
+          const si = s0 + x * 4, di = o + x * bpp, c0 = d[si], c1 = d[si+1], c2 = d[si+2];
+          out[di] = c0 - prev0; out[di+1] = c1 - prev1; out[di+2] = c2 - prev2; prev0 = c0; prev1 = c1; prev2 = c2;
+          if (bpp === 4) { const c3 = d[si+3]; out[di+3] = c3 - prev3; prev3 = c3; }
+        }
+      }
+      await writer.write(out); tick((y + h) / H); await yieldUI();
+    }
+    await writer.close(); await pump;
+  } catch (e) { try { writer.abort(); } catch (_) {} throw e; }
+  const ihdr = new Uint8Array(13), dv = new DataView(ihdr.buffer);
+  dv.setUint32(0, W); dv.setUint32(4, H); ihdr[8] = 8; ihdr[9] = opaque ? 2 : 6;   // 8-bit RGB or RGBA, no interlace
+  const out = [PNG_SIG, pngChunk('IHDR', ihdr), textChunk(PNG_KEYWORD, text)];
+  for (let i = 0, n = 0; i < parts.length; i++) {   // one IDAT per compressed piece; yield now and then for the CRCs
+    out.push(pngChunk('IDAT', parts[i])); n += parts[i].length;
+    if (n > 4e6) { n = 0; await yieldUI(); }
+  }
+  out.push(pngChunk('IEND', new Uint8Array(0)));
+  return new Blob(out, { type: 'image/png' });
+}
+async function addPngText(png, key, text) {   // for toBlob output: splice the tEXt chunk in after IHDR, no re-encode
+  const head = new Uint8Array(await png.slice(0, 33).arrayBuffer());   // 8-byte signature + IHDR, which is always first
+  if (head.length < 33 || String.fromCharCode(head[12], head[13], head[14], head[15]) !== 'IHDR') return png;
+  return new Blob([png.slice(0, 33), textChunk(key, text), png.slice(33)], { type: 'image/png' });
+}
+async function readPngText(blob, key) {   // the text stored under key, or null; never throws on a bad file
+  try {
+    const buf = new Uint8Array(await blob.arrayBuffer()), sig = [137, 80, 78, 71, 13, 10, 26, 10];
+    if (buf.length < 8 || sig.some((b, i) => buf[i] !== b)) return null;
+    const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength), str = a => { let s = ''; for (let i = 0; i < a.length; i++) s += String.fromCharCode(a[i]); return s; };
+    for (let off = 8; off + 12 <= buf.length; ) {
+      const len = dv.getUint32(off), type = str(buf.subarray(off + 4, off + 8));
+      if (off + 12 + len > buf.length) break;
+      if (type === 'tEXt' && len < 65536) {
+        const d = buf.subarray(off + 8, off + 8 + len), z = d.indexOf(0);
+        if (z > 0 && str(d.subarray(0, z)) === key) return str(d.subarray(z + 1));
+      }
+      if (type === 'IEND') break;
+      off += 12 + len;
+    }
+  } catch (e) {}
+  return null;
+}
+const canvasToBlob = c => new Promise(res => { try { c.toBlob(b => res(b), 'image/png'); } catch (e) { res(null); } });
+
+/* the sheet */
+let pjob = null, lastPoster = null, prevTimer = 0, prevBusy = false, prevAgain = false;
+function savePosterOpts() { store.set(POSTER_KEY, JSON.stringify(popts)); syncPosterForm(); schedulePreview(); }
+function syncPosterForm() {
+  $('pSize').value = popts.size; $('pCustom').hidden = popts.size !== 'custom';
+  if (document.activeElement !== $('pW')) $('pW').value = popts.w; if (document.activeElement !== $('pH')) $('pH').value = popts.h;
+  [['pTheme', 'theme'], ['pBg', 'bg'], ['pFrame', 'frame'], ['pCapText', 'capText']].forEach(([id, k]) => document.querySelectorAll('#' + id + ' button').forEach(b => b.classList.toggle('on', b.dataset.v === popts[k])));
+  $('pMargin').value = popts.margin; $('pMarginV').textContent = popts.margin + '%';
+  $('pCap').checked = popts.caption; $('pCapOpts').hidden = !popts.caption; $('pCapCustom').hidden = popts.capText !== 'custom';
+  if (document.activeElement !== $('pCapCustom')) $('pCapCustom').value = popts.capCustom;
+  const [W, H] = posterDims(popts); $('pvSize').textContent = W + ' × ' + H + ' px PNG' + (popts.bg === 'transparent' ? ', transparent' : '');
+}
+function posterStatus(t, bad) { const s = $('pStatus'); s.textContent = t || ''; s.classList.toggle('bad', !!bad); }
+function posterProgress(f) { const b = $('pBar'); if (f === null) b.removeAttribute('value'); else b.value = Math.max(0, Math.min(1, f)); }
+function schedulePreview() { clearTimeout(prevTimer); prevTimer = setTimeout(renderPreview, 120); }
+async function renderPreview() {
+  if (!$('posterDlg').open) return;
+  if (pjob || prevBusy) { prevAgain = true; return; }
+  prevBusy = true;
+  try {
+    const [W, H] = posterDims(popts), box = $('pvBox'), bw = Math.max(60, box.clientWidth - 4), bh = Math.max(60, box.clientHeight - 4);
+    const k = Math.min(bw / W, bh / H), cw = Math.max(8, Math.round(W * k)), ch = Math.max(8, Math.round(H * k)), dpr = Math.min(2, window.devicePixelRatio || 1);
+    const c = await renderPoster(posterSnapshot(), Math.round(cw * dpr), Math.round(ch * dpr), popts, { cancelled: false }, () => {});
+    const pv = $('pvCanvas'); pv.width = c.width; pv.height = c.height; pv.style.width = cw + 'px'; pv.style.height = ch + 'px';
+    pv.classList.toggle('tr', popts.bg === 'transparent'); pv.getContext('2d').drawImage(c, 0, 0); freeCanvas(c);
+  } catch (e) { posterTest.lastError = e; }
+  finally { prevBusy = false; if (prevAgain) { prevAgain = false; schedulePreview(); } }
+}
+function openPoster() {
+  syncPosterForm(); posterStatus(''); $('pDone').hidden = true; $('pBar').hidden = true;
+  $('posterDlg').showModal(); $('posterClose').focus(); renderPreview();
+}
+function setPosterBusy(on) { $('pExport').hidden = on; $('pCancel').hidden = !on; $('pBar').hidden = !on; if (on) $('pDone').hidden = true; }
+const canShareFile = f => { try { return !!(navigator.share && navigator.canShare && matchMedia('(pointer:coarse)').matches && navigator.canShare({ files: [f] })); } catch (e) { return false; } };
+function downloadBlob(blob, name) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+async function sharePoster() {
+  if (!lastPoster) return;
+  try { await navigator.share({ files: [lastPoster.file], title: 'ShapeLab - ' + lastPoster.title }); }
+  catch (e) { if (!(e && e.name === 'AbortError')) { downloadBlob(lastPoster.blob, lastPoster.file.name); posterStatus('Sharing was not available, so the poster was downloaded instead.'); } }
+}
+async function exportPoster() {
+  if (pjob) return;
+  const o = cleanPoster(popts), [W, H] = posterDims(o), snap = posterSnapshot(), job = pjob = { cancelled: false };
+  lastPoster = null; posterTest.lastError = null; setPosterBusy(true); posterProgress(0);
+  let made = null, s = 1, reduced = false;
+  try {
+    while (!made) {
+      const w = Math.max(POSTER_MIN, Math.round(W * s)), h = Math.max(POSTER_MIN, Math.round(H * s));
+      posterStatus('Rendering ' + w + ' × ' + h + (reduced ? ' (reduced to fit this device’s memory)' : '') + '…', reduced);
+      let c = null;
+      try {
+        c = await renderPoster(snap, w, h, o, job, f => posterProgress(f * 0.9));
+        posterStatus('Encoding PNG…', reduced); posterProgress(0.9); await yieldUI();
+        ptrace('encode');
+        let png = await encodePNG(c, o.bg !== 'transparent', snap.link, job, f => posterProgress(0.9 + f * 0.1));
+        if (!png) { const raw = await canvasToBlob(c); png = raw && await addPngText(raw, PNG_KEYWORD, snap.link); }
+        ptrace('encode done'); freeCanvas(c); c = null;
+        if (!png) throw { memory: true };
+        made = { blob: png, w, h };
+      } catch (e) {
+        freeCanvas(c);
+        if (e && e.cancelled) throw e;
+        posterTest.lastError = e;
+        if (s < 0.3) throw { memory: true };
+        s *= 0.75; reduced = true;   // most likely out of memory: try smaller
+      }
+    }
+    const name = 'shapelab-' + snap.key + '-' + made.w + 'x' + made.h + '.png', mb = (made.blob.size / 1048576).toFixed(1) + ' MB';
+    lastPoster = { blob: made.blob, w: made.w, h: made.h, title: snap.name, file: new File([made.blob], name, { type: 'image/png' }) };
+    const what = (reduced ? 'This device ran short of memory for ' + W + ' × ' + H + ', so the poster was made at ' : 'Poster ready: ') + made.w + ' × ' + made.h + ' px, ' + mb + '.';
+    if (canShareFile(lastPoster.file)) { posterStatus(what, reduced); $('pDone').hidden = false; $('pShare').hidden = false; $('pDownload').textContent = 'Download'; }
+    else { downloadBlob(made.blob, name); posterStatus(what + ' Downloaded as ' + name + '.', reduced); $('pDone').hidden = false; $('pShare').hidden = true; $('pDownload').textContent = 'Download again'; }
+  } catch (e) {
+    if (e && e.cancelled) posterStatus('Export cancelled.');
+    else posterStatus('This device ran out of memory making the poster. Try a smaller size.', true);
+  } finally {
+    pjob = null; setPosterBusy(false); if (lastPoster) $('pDone').hidden = false;
+    if (!$('posterDlg').open) dropPosterRenderer(); else if (prevAgain) { prevAgain = false; schedulePreview(); }
+  }
+}
+async function loadPoster(file) {
+  if (!file) return;
+  const text = file.size < 400e6 ? await readPngText(file, PNG_KEYWORD) : null;
+  if (text === null) { msg("That image has no ShapeLab settings in it. Only PNGs exported from Poster can be loaded.", true); return; }
+  let st = null; try { st = readState(parseLink('#' + text)); } catch (e) {}
+  if (!st) { msg("That poster's settings weren't recognised.", true); return; }
+  applyState(st); msg(st.bad ? 'Loaded from poster. Some settings were invalid and were reset to defaults.' : 'Loaded from poster.', !!st.bad);
+}
+
 /* ------------------------------------------------------------ wiring */
 Object.keys(SHAPES).forEach(k => { const o = document.createElement('option'); o.value = k; o.textContent = SHAPES[k].name; $('shape').appendChild(o); });
 $('shape').addEventListener('change', e => { setShape(e.target.value); syncSliders(); });
@@ -1037,7 +1492,25 @@ $('saved').addEventListener('click', openGallery);
 $('saveForm').addEventListener('submit', commitSave);
 $('saveCancel').addEventListener('click', () => $('saveDlg').close());
 $('galClose').addEventListener('click', () => $('galDlg').close());
-['saveDlg', 'galDlg'].forEach(id => $(id).addEventListener('click', e => { if (e.target === e.currentTarget) e.currentTarget.close(); }));   // tap the backdrop to close
+['saveDlg', 'galDlg', 'posterDlg'].forEach(id => $(id).addEventListener('click', e => { if (e.target === e.currentTarget && !(id === 'posterDlg' && pjob)) e.currentTarget.close(); }));   // tap the backdrop to close
+$('poster').addEventListener('click', openPoster);
+$('posterClose').addEventListener('click', () => $('posterDlg').close());
+$('posterDlg').addEventListener('close', () => { if (pjob) pjob.cancelled = true; else dropPosterRenderer(); });
+$('pExport').addEventListener('click', exportPoster);
+$('pCancel').addEventListener('click', () => { if (pjob) pjob.cancelled = true; });
+$('pShare').addEventListener('click', sharePoster);
+$('pDownload').addEventListener('click', () => { if (lastPoster) downloadBlob(lastPoster.blob, lastPoster.file.name); });
+$('pSize').addEventListener('change', e => { popts.size = e.target.value; savePosterOpts(); });
+['pW', 'pH'].forEach(id => {
+  $(id).addEventListener('input', e => { const v = Math.round(Number(e.target.value)); if (Number.isFinite(v) && v >= POSTER_MIN && v <= POSTER_MAX) { popts[id === 'pW' ? 'w' : 'h'] = v; savePosterOpts(); } });
+  $(id).addEventListener('change', () => { popts = cleanPoster(Object.assign(popts, { [id === 'pW' ? 'w' : 'h']: $(id).value })); $(id).value = popts[id === 'pW' ? 'w' : 'h']; savePosterOpts(); });
+});
+[['pTheme', 'theme'], ['pBg', 'bg'], ['pFrame', 'frame'], ['pCapText', 'capText']].forEach(([id, k]) => document.querySelectorAll('#' + id + ' button').forEach(b => b.addEventListener('click', () => { popts[k] = b.dataset.v; savePosterOpts(); })));
+$('pMargin').addEventListener('input', e => { popts.margin = +e.target.value; savePosterOpts(); });
+$('pCap').addEventListener('change', e => { popts.caption = e.target.checked; savePosterOpts(); });
+$('pCapCustom').addEventListener('input', e => { popts.capCustom = e.target.value.slice(0, 80); savePosterOpts(); });
+$('loadPoster').addEventListener('click', () => $('posterFile').click());
+$('posterFile').addEventListener('change', e => { const f = e.target.files && e.target.files[0]; e.target.value = ''; loadPoster(f); });
 window.addEventListener('storage', e => { if (e.key === PKEY && $('galDlg').open) renderGallery(); });   // another tab changed the presets
 window.addEventListener('hashchange', openLink);
 window.addEventListener('keydown', e => { if (e.key === 'Escape' && mqMobile.matches && !document.querySelector('dialog[open]')) setDrawer(false); });
@@ -1061,7 +1534,9 @@ buildGlobalPanel(); setShape('ribbon'); syncSliders(); applyTheme(); resize(); a
 window.ShapeLab = { SHAPES, get P() { return P; }, G, get shape() { return shapeKey; }, setShape: (k, p) => { setShape(k, p); syncSliders(); }, setPreset: n => { setPreset(n); syncSliders(); }, randomise, settingsJSON, shareURL, encodeLink, reloadForUpdate,
   get theme() { return theme; }, get themeMode() { return themeMode; }, setTheme,
   get quality() { return quality; }, setQuality: q => setQuality(q, false),
-  freeze(t) { paused = true; $('pause').checked = true; clockT = t || 0; dirty = true; }, view, setSpin: v => { spin = v; } };
+  freeze(t) { paused = true; $('pause').checked = true; clockT = t || 0; dirty = true; }, view, setSpin: v => { spin = v; },
+  poster: { test: posterTest, readPngText, loadPoster, exportPoster, get last() { return lastPoster; }, get busy() { return !!pjob; },
+    render: (o, w, h) => renderPoster(posterSnapshot(), w, h, cleanPoster(o), { cancelled: false }, () => {}) } };
 requestAnimationFrame(frame);
 })();
 </script>

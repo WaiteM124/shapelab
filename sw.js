@@ -4,7 +4,7 @@
    Bump VERSION on every deploy that changes a cached file: old caches are then thrown away. */
 'use strict';
 
-const VERSION = 'v3';
+const VERSION = 'v4';
 const CACHE = 'shapelab-' + VERSION;
 // Caches from versions whose pages cannot reload themselves on update (see activate).
 const LEGACY = ['shapelab-v1', 'shapelab-v2'];
