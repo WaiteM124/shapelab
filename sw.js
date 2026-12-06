@@ -4,13 +4,13 @@
    Bump VERSION whenever you want old caches to be thrown away. */
 'use strict';
 
-const VERSION = 'v1';
+const VERSION = 'v2';
 const CACHE = 'shapelab-' + VERSION;
 
 // Must all succeed for the install to complete.
 const CORE = ['./', 'index.html', 'lib/three.min.js', 'manifest.webmanifest'];
 // Cached if present; a missing icon never blocks the install.
-const OPTIONAL = ['icon.svg', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
+const OPTIONAL = ['icon.svg', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'og-image.png'];
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
