@@ -32,7 +32,7 @@
    Keep the key, the colours and the logic in step with applyTheme() below. */
 (function () {
   var m = null; try { m = localStorage.getItem('shapelab.theme'); } catch (e) {}
-  var t = m === 'light' || m === 'dark' ? m : (window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+  var t = m === 'light' || m === 'dark' ? m : (m === 'system' && window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
   document.documentElement.setAttribute('data-theme', t);
   var tc = document.querySelector('meta[name="theme-color"]'); if (tc) tc.setAttribute('content', t === 'light' ? '#f6f7f9' : '#000000');
 })();
@@ -671,14 +671,14 @@ function setQuality(q, auto) {
   else if (q === 'full') autoLocked = true;   // user chose Full on purpose: never auto-downgrade this session
 }
 
-/* theme: System (default) follows the OS; Light / Dark are fixed. The <head> script applies it before first paint.
+/* theme: Dark (default) and Light are fixed; System follows the OS. The <head> script applies it before first paint.
    Dark draws light lines with additive blending (overlaps build to white). Light mirrors that exactly: each line
    subtracts colour from the light background (dst - src*alpha), so overlaps build to black and stay high-contrast. */
 const TKEY = 'shapelab.theme';
 const THEMES = { dark: { bg: 0x000000, meta: '#000000' }, light: { bg: 0xf6f7f9, meta: '#f6f7f9' } };
 const mqLight = window.matchMedia('(prefers-color-scheme: light)');
 let themeMode = store.get(TKEY), theme = 'dark';
-if (themeMode !== 'light' && themeMode !== 'dark') themeMode = 'system';
+if (themeMode !== 'light' && themeMode !== 'system') themeMode = 'dark';
 function applyTheme() {
   theme = themeMode === 'system' ? (mqLight.matches ? 'light' : 'dark') : themeMode;
   const T = THEMES[theme];
