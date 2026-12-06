@@ -107,13 +107,16 @@
   .card .acts { display:flex; gap:5px; } .card .acts button { flex:1; min-width:0; padding-left:4px; padding-right:4px; }
 
   /* ---- poster sheet ---- */
-  .pv { height:210px; display:flex; align-items:center; justify-content:center; margin:2px 0 4px; }
+  .pv { height:250px; display:flex; align-items:center; justify-content:center; margin:2px 0 4px; }
   .pv canvas { display:block; max-width:100%; max-height:100%; border:1px solid var(--line); border-radius:4px; background:var(--bg); }
   .pv canvas.tr { background:repeating-conic-gradient(var(--ctl-line) 0 25%, var(--ctl) 0 50%) 0 0 / 14px 14px; }
   .pv-size { text-align:center; margin:0 0 4px; }
   input[type=number] { width:100%; min-width:0; }
   .row .x { flex:0 0 auto; align-self:center; color:var(--dim); }
   #pCapOpts .seg { margin-top:0; }
+  .tg { display:grid; grid-template-columns:1fr 1fr; column-gap:10px; }
+  #pOvOpts input[type=text] { margin:6px 0 2px; }
+  #pOvOpts .seg { margin-top:6px; }
   progress { display:block; width:100%; height:8px; margin:10px 0 2px; accent-color:var(--acc); }
   #pStatus { min-height:1.35em; margin:6px 0 2px; color:var(--label); }
   #pStatus.bad { color:var(--bad); }
@@ -223,7 +226,9 @@
   <div class="hint pv-size" id="pvSize"></div>
   <label class="f" for="pSize">Size</label>
   <select id="pSize">
-    <option value="igpost">Instagram post 4:5 &middot; 2160 &times; 2700</option> &middot; 1290 &times; 2796</option>
+    <option value="igpost">Instagram post 4:5 &middot; 2160 &times; 2700</option>
+    <option value="igstory">Instagram story 9:16 &middot; 2160 &times; 3840</option>
+    <option value="phone">Phone wallpaper &middot; 1290 &times; 2796</option>
     <option value="desktop">Desktop wallpaper &middot; 3840 &times; 2160</option>
     <option value="square">Square artwork &middot; 3000 &times; 3000</option>
     <option value="a3">A3 print, 300 dpi &middot; 3508 &times; 4961</option>
@@ -245,6 +250,21 @@
   <div id="pCapOpts">
     <div class="seg" id="pCapText" role="group" aria-label="Caption text"><button type="button" data-v="name">Shape name</button><button type="button" data-v="custom">Custom</button></div>
     <input id="pCapCustom" type="text" maxlength="80" autocomplete="off" placeholder="Caption text" aria-label="Custom caption">
+  </div>
+  <label class="chk"><input type="checkbox" id="pCredit"> Credit line (Created with ShapeLab)</label>
+  <div class="f" id="pOvL">Technical overlay</div>
+  <div class="seg" id="pOv" role="group" aria-labelledby="pOvL"><button type="button" data-v="off">Off</button><button type="button" data-v="minimal">Minimal</button><button type="button" data-v="full">Full</button></div>
+  <div id="pOvOpts">
+    <div class="tg">
+      <label class="chk"><input type="checkbox" id="pTTitle"> Title block</label>
+      <label class="chk"><input type="checkbox" id="pTParams"> Parameters</label>
+      <label class="chk"><input type="checkbox" id="pTEq"> Equation</label>
+      <label class="chk"><input type="checkbox" id="pTFrame"> Frame &amp; ticks</label>
+      <label class="chk"><input type="checkbox" id="pTGrid"> Grid</label>
+      <label class="chk" id="pTCalloutsL"><input type="checkbox" id="pTCallouts"> Callouts <span class="hint">(Full)</span></label>
+    </div>
+    <div class="seg" id="pGridType" role="group" aria-label="Grid style"><button type="button" data-v="polar">Polar grid</button><button type="button" data-v="square">Square grid</button></div>
+    <input id="pTitle" type="text" maxlength="60" autocomplete="off" placeholder="Plate title (default: preset name)" aria-label="Plate title">
   </div>
   <progress id="pBar" max="1" hidden></progress>
   <div id="pStatus" role="status" aria-live="polite"></div>
@@ -1088,10 +1108,12 @@ function cleanPoster(o) {
   const pick = (v, list, d) => list.indexOf(v) >= 0 ? v : d;
   const side = (v, d) => { v = Math.round(Number(v)); return Number.isFinite(v) ? Math.min(POSTER_MAX, Math.max(POSTER_MIN, v)) : d; };
   const m = Math.round(Number(o.margin));
-  return { size: pick(o.size, Object.keys(POSTER_SIZES).concat('custom'), 'phone'), w: side(o.w, 2400), h: side(o.h, 2400),
+  return { size: pick(o.size, Object.keys(POSTER_SIZES).concat('custom'), 'igpost'), w: side(o.w, 2400), h: side(o.h, 2400),
     theme: pick(o.theme, ['current', 'dark', 'light'], 'current'), bg: pick(o.bg, ['solid', 'transparent'], 'solid'),
     frame: pick(o.frame, ['fit', 'fill'], 'fit'), margin: Number.isFinite(m) ? Math.min(30, Math.max(0, m)) : 8,
-    caption: o.caption === true, capText: pick(o.capText, ['name', 'custom'], 'name'), capCustom: typeof o.capCustom === 'string' ? o.capCustom.slice(0, 80) : '' };
+    caption: o.caption === true, capText: pick(o.capText, ['name', 'custom'], 'name'), capCustom: typeof o.capCustom === 'string' ? o.capCustom.slice(0, 80) : '',
+    overlay: pick(o.overlay, ['off', 'minimal', 'full'], 'minimal'), tTitle: o.tTitle !== false, tParams: o.tParams !== false, tEq: o.tEq !== false, tFrame: o.tFrame !== false, tGrid: o.tGrid === true, tCallouts: o.tCallouts !== false,
+    gridType: pick(o.gridType, ['square', 'polar'], 'polar'), credit: o.credit !== false, plateTitle: typeof o.plateTitle === 'string' ? o.plateTitle.slice(0, 60) : '' };
 }
 let popts = (() => { try { return cleanPoster(JSON.parse(store.get(POSTER_KEY))); } catch (e) { return cleanPoster(null); } })();
 const posterDims = o => o.size === 'custom' ? [o.w, o.h] : POSTER_SIZES[o.size];
@@ -1100,7 +1122,7 @@ const posterTheme = o => o.theme === 'current' ? theme : o.theme;
 function posterSnapshot() {   // everything the poster needs, copied now: the animation keeps running while tiles render
   const n = nv - (nv & 1);
   return { pos: pos.slice(0, n * 3), u: uArr.slice(0, n), t: clockT, rx: view.rx, ry: view.ry + spin, dist: view.dist, G: Object.assign({}, G),
-    key: shapeKey, name: SHAPES[shapeKey].name, link: encodeLink(), sw: renderer.domElement.width, sh: renderer.domElement.height, pr: renderer.getPixelRatio() };
+    key: shapeKey, name: SHAPES[shapeKey].name, P: Object.assign({}, P), preset: presetNameOf(shapeKey, P), link: encodeLink(), sw: renderer.domElement.width, sh: renderer.domElement.height, pr: renderer.getPixelRatio() };
 }
 function tanBounds(snap, d) {   // the shape's bounding box in tangent units (x / depth), camera at distance d
   const e = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(snap.rx, snap.ry, 0, 'YXZ')).elements, p = snap.pos;
@@ -1114,17 +1136,19 @@ function tanBounds(snap, d) {   // the shape's bounding box in tangent units (x 
   if (!(u1 >= u0 && v1 >= v0)) { u0 = v0 = -0.4; u1 = v1 = 0.4; }
   return { u0, u1, v0, v1 };
 }
-function posterFrame(snap, W, H, frame, margin) {
-  const A = W / H, d = snap.dist * (A < 1 ? 1 / A : 1);   // same camera distance rule as the screen uses for this aspect
+function posterFrame(snap, W, H, frame, margin, R) {   // R: the part of the poster the shape is framed in (the whole poster unless the overlay reserves room)
+  R = R || { x: 0, y: 0, w: W, h: H };
+  const A = R.w / R.h, d = snap.dist * (A < 1 ? 1 / A : 1);   // same camera distance rule as the screen uses for this aspect
   const b = tanBounds(snap, d), bw = Math.max(1e-4, b.u1 - b.u0), bh = Math.max(1e-4, b.v1 - b.v0);
   const grow = 1 / (1 - 2 * Math.min(0.45, margin / 100));
   const hw = (frame === 'fill' ? Math.min(bw / 2, bh / 2 * A) : Math.max(bw / 2, bh / 2 * A)) * grow;
   // line weight: the shape's size in poster px over its size on screen, where a line is 1 device px wide
   const sA = snap.sw / snap.sh, sb = tanBounds(snap, snap.dist * (sA < 1 ? 1 / sA : 1));
   const onScreen = Math.max(sb.u1 - sb.u0, sb.v1 - sb.v0) * snap.sh / (2 * Math.tan(21 * D2R));
-  const onPoster = Math.max(bw, bh) * W / (2 * hw);
+  const onPoster = Math.max(bw, bh) * R.w / (2 * hw);
   const scale = onPoster / Math.max(1, onScreen);
-  return { d, uc: (b.u0 + b.u1) / 2, vc: (b.v0 + b.v1) / 2, hw, hh: hw / A, scale, glowPx: 7 * snap.pr * scale };
+  const uc = (b.u0 + b.u1) / 2, vc = (b.v0 + b.v1) / 2, du = 2 * hw / R.w;
+  return { d, uc, vc, hw, hh: hw / A, scale, glowPx: 7 * snap.pr * scale, du, L0: uc - (R.x + R.w / 2) * du, T0: vc + (R.y + R.h / 2) * du };
 }
 function posterGeometry(snap, th) {   // 4 vertices per segment, pushed apart in the vertex shader
   const L = new Uint8Array(768); buildLUT(snap.t, th, L, snap.G);
@@ -1259,12 +1283,331 @@ function posterCaption(ctx, W, H, th, text, margin) {
   if (tw > room) { fs = Math.max(6, Math.floor(fs * room / tw)); setFont(); }
   ctx.fillText(text, W - pad, H - pad); ctx.restore();
 }
-async function renderPoster(snap, W, H, o, job, tick) {   // -> a W x H canvas; throws {memory:true} if the device can't
+/* ------------------------------------------------------------ technical overlay, credit and caption
+   Drawn as vectors on the finished 2D canvas, after the tiles are stitched (so a tile seam can never cross it).
+   Everything is sized in u = shorter side / 1000, so the plate looks the same at a thumbnail, Instagram size and A2.
+   With an overlay on, the shape is framed inside a "plate" rectangle that leaves room for the text blocks.
+     top left: equation   top right: parameters   bottom left: title block   bottom right: caption
+     centre of the bottom margin: the credit line (own toggle, works with the overlay Off too)               */
+const TFONT = {
+  sans: '"Segoe UI","Helvetica Neue",Helvetica,Arial,system-ui,sans-serif',
+  mono: 'ui-monospace,"Cascadia Mono","SF Mono",Menlo,Consolas,"DejaVu Sans Mono","Liberation Mono",monospace',
+  serif: '"Cambria","Times New Roman","Liberation Serif",Georgia,"Noto Serif","DejaVu Serif",serif'
+};
+const TINK = { dark: { fg: '216,221,230', dim: '123,132,148' }, light: { fg: '27,31,39', dim: '90,98,114' } };   // the app's --fg and --dim for each theme
+const tInk = (th, k, a) => 'rgba(' + TINK[th][k] + ',' + a + ')';
+const CREDIT_TEXT = 'Created with ShapeLab · shapelab.mileswaite.net';
+let tScratch = null; const tCtx = () => tScratch || (tScratch = mkCanvas(2, 2).getContext('2d'));
+const tFont = (c, wt, fs, fam, it) => { c.font = (it ? 'italic ' : '') + wt + ' ' + Math.max(0.5, fs).toFixed(2) + 'px ' + fam; };
+function spacedW(c, text, sp) { let w = 0; const a = Array.from(text); for (const ch of a) w += c.measureText(ch).width + sp; return Math.max(0, w - sp); }
+function drawSpaced(c, text, x, y, sp, align) {   // letterspaced text, placed by hand so it measures and draws the same everywhere
+  const w = spacedW(c, text, sp); let cx = align === 'right' ? x - w : align === 'center' ? x - w / 2 : x;
+  c.textAlign = 'left'; for (const ch of Array.from(text)) { c.fillText(ch, cx, y); cx += c.measureText(ch).width + sp; }
+  return w;
+}
+/* Equations: *italic*, _{subscript}, ^{superscript}; everything else upright serif. */
+function parseMk(s) {
+  const runs = []; let it = false, mode = 0, buf = ''; const push = () => { if (buf) runs.push({ t: buf, it, m: mode }); buf = ''; };
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (ch === '*') { push(); it = !it; }
+    else if ((ch === '_' || ch === '^') && s[i + 1] === '{') { push(); mode = ch === '_' ? 1 : 2; i++; }
+    else if (ch === '}' && mode) { push(); mode = 0; }
+    else buf += ch;
+  }
+  push(); return runs;
+}
+function mkWidth(c, runs, fs) { let w = 0; for (const r of runs) { tFont(c, 400, fs * (r.m ? 0.66 : 1), TFONT.serif, r.it); w += c.measureText(r.t).width; } return w; }
+function drawMk(c, runs, x, y, fs) {
+  c.textAlign = 'left';
+  for (const r of runs) { tFont(c, 400, fs * (r.m ? 0.66 : 1), TFONT.serif, r.it); c.fillText(r.t, x, y + (r.m === 1 ? fs * 0.2 : r.m === 2 ? -fs * 0.36 : 0)); x += c.measureText(r.t).width; }
+}
+
+const tParam = (sk, key) => SHAPES[sk].params.find(q => q.key === key);
+const tVal = (sk, P, key, unit) => { const p = tParam(sk, key); return (!p || p.kind === 's' ? String(P[key]) : fmt(p, P[key])) + (unit || ''); };
+const tRow = (sk, P, sym, key, unit) => [sym, tVal(sk, P, key, unit)];
+function ratioStr(vals) {   // 2, 3, 2.02 -> "2 : 3 : 2.02"; 4, 6, 10 -> "2 : 3 : 5"
+  for (let m = 1; m <= 12; m++) {
+    if (vals.every(v => Math.abs(v * m - Math.round(v * m)) < 0.015)) {
+      const r = vals.map(v => Math.round(v * m)), g = r.reduce(gcd); return r.map(v => g > 1 ? v / g : v).join(' : ');
+    }
+  }
+  return vals.map(v => +v.toFixed(2)).join(' : ');
+}
+const fold = n => n + '-fold';
+/* Per family: the equation (from the code in SHAPES[...].gen), the parameter table, and three callouts. */
+const TECH = {
+  ribbon: {
+    family: () => 'Ellipse ribbon',
+    eq: () => ['*E*_{*i*}(*θ*) = *σ*^{*i*} ( *a* cos *θ*,  *b* sin *θ*,  0 )', '*P*_{*i*} = *R*_{z}(*iγ*) *R*_{y}(*iβ*) *R*_{x}(*iα*) *E*_{*i*},   *i* = 0 … *n* − 1'],
+    rows: P => [tRow('ribbon', P, 'n', 'copies'), tRow('ribbon', P, 'a', 'rx'), tRow('ribbon', P, 'b', 'ry'), tRow('ribbon', P, 'σ', 'scaleStep'),
+      tRow('ribbon', P, 'α', 'twistX', '°'), tRow('ribbon', P, 'β', 'twistY', '°'), tRow('ribbon', P, 'γ', 'twistZ', '°'), tRow('ribbon', P, 'orbits', 'orbits')],
+    notes: P => [['ENVELOPE', 'σ = ' + tVal('ribbon', P, 'scaleStep') + ' per copy'], ['TWIST PER COPY', tVal('ribbon', P, 'twistX', '°') + ' ' + tVal('ribbon', P, 'twistY', '°') + ' ' + tVal('ribbon', P, 'twistZ', '°')],
+      ['COPIES', Math.round(P.copies) + (P.orbits > 0 ? ' + ' + Math.round(P.orbits) + ' orbits' : '')]]
+  },
+  spiro: {
+    family: () => 'Hypotrochoid rose',
+    eq: () => ['*x* = (*R* − *r*) cos *t* + *d* cos( (*R* − *r*)*t* / *r* )', '*y* = (*R* − *r*) sin *t* − *d* sin( (*R* − *r*)*t* / *r* )', '*d* = *ρr*,   *t* ∈ [ 0, 2π *r* / gcd(*R*, *r*) ]'],
+    rows: P => [tRow('spiro', P, 'R', 'R'), tRow('spiro', P, 'r', 'r'), tRow('spiro', P, 'ρ', 'dRatio'), tRow('spiro', P, 'n', 'layers'),
+      tRow('spiro', P, 'twist', 'layerTwist', '°'), tRow('spiro', P, 'roll', 'layerRoll', '°'), tRow('spiro', P, 'scale', 'layerScale'), tRow('spiro', P, 'depth', 'depth')],
+    notes: P => { const R = Math.round(P.R), r = Math.min(Math.round(P.r), 15), g = gcd(R, r);
+      return [['SYMMETRY', fold(R / g)], ['PERIOD', 't = ' + (r / g > 1 ? (r / g) + '·' : '') + '2π'], ['RATIO R : r', R + ' : ' + r]]; }
+  },
+  knot: {
+    family: () => 'Torus knot',
+    eq: () => ['*ρ*(*t*) = 2 + cos *qt*', '( *x*, *y*, *z* ) = ( *ρ* cos *pt*,  *ρ* sin *pt*,  −sin *qt* ) / 3', '*t* ∈ [ 0, 2π ]'],
+    rows: P => [tRow('knot', P, 'p', 'p'), tRow('knot', P, 'q', 'q'), tRow('knot', P, 'size', 'size'), tRow('knot', P, 'tube', 'tube'), tRow('knot', P, 'strands', 'strands'), tRow('knot', P, 'twist', 'strandTwist'), tRow('knot', P, 'points', 'points')],
+    notes: P => { const p = Math.round(P.p), q = Math.round(P.q), g = gcd(p, q);
+      return [['WINDING p : q', p + ' : ' + q], ['SYMMETRY', fold(q / g)], g === 1 ? ['CROSSINGS', String(Math.min(p * (q - 1), q * (p - 1)))] : ['COMPONENTS', String(g)]]; }
+  },
+  attractor: {
+    family: P => 'Strange attractor · ' + P.type,
+    eq: P => P.type === 'Lorenz' ? ['d*x*/d*t* = *σ*(*y* − *x*)', 'd*y*/d*t* = *x*(*ρ* − *z*) − *y*', 'd*z*/d*t* = *xy* − *βz*,   *σ* = 10,  *β* = 8/3']
+      : P.type === 'Aizawa' ? ['d*x*/d*t* = (*z* − 0.7)*x* − *dy*', 'd*y*/d*t* = *dx* + (*z* − 0.7)*y*', 'd*z*/d*t* = 0.6 + 0.95*z* − *z*^{3}/3', '       − (*x*^{2} + *y*^{2})(1 + 0.25*z*) + 0.1*zx*^{3}']
+      : ['d*x*/d*t* = sin *y* − *bx*', 'd*y*/d*t* = sin *z* − *by*', 'd*z*/d*t* = sin *x* − *bz*'],
+    rows: P => [['type', P.type], P.type === 'Lorenz' ? tRow('attractor', P, 'ρ', 'rho') : P.type === 'Aizawa' ? tRow('attractor', P, 'd', 'aizD') : tRow('attractor', P, 'b', 'thomasB'),
+      tRow('attractor', P, 'trails', 'copies'), tRow('attractor', P, 'steps', 'points'), tRow('attractor', P, 'step', 'stepScale'), tRow('attractor', P, 'spread', 'spread'), tRow('attractor', P, 'size', 'size')],
+    notes: P => { const dt = (P.type === 'Lorenz' ? 0.0045 : P.type === 'Aizawa' ? 0.012 : 0.05) * P.stepScale;
+      return [['INTEGRATOR', 'RK4, dt = ' + +dt.toPrecision(2)], ['TRAILS', Math.round(P.copies) + ' × ' + Math.round(P.points) + ' steps'], ['WARM-UP', '300 steps discarded']]; }
+  },
+  hyperboloid: {
+    family: () => 'Ruled hyperboloid',
+    eq: () => ['*x*(*α*, *s*) = (1 − *s*) *r*_{t} cos *α* + *s* *r*_{b} cos(*α* + *φ*)', '*z*(*α*, *s*) = *ε* [ (1 − *s*) *r*_{t} sin *α* + *s* *r*_{b} sin(*α* + *φ*) ]', '*y*(*s*) = (*H* / 2)(1 − 2*s*),   *s* ∈ [ 0, 1 ]'],
+    rows: P => [tRow('hyperboloid', P, 'n', 'lines'), tRow('hyperboloid', P, 'φ', 'twist', '°'), tRow('hyperboloid', P, 'rt', 'radTop'), tRow('hyperboloid', P, 'rb', 'radBot'),
+      tRow('hyperboloid', P, 'H', 'height'), tRow('hyperboloid', P, 'ε', 'ellipt'), tRow('hyperboloid', P, 'skip', 'skip'), tRow('hyperboloid', P, 'rings', 'rings')],
+    notes: P => [['RULINGS', Math.round(P.lines) + ', every ' + +(360 / Math.round(P.lines)).toFixed(1) + '°'], ['TWIST', tVal('hyperboloid', P, 'twist', '°')], ['ELLIPTICITY', 'ε = ' + tVal('hyperboloid', P, 'ellipt')]]
+  },
+  harmono: {
+    family: () => 'Harmonograph',
+    eq: () => ['*x* = ½ *A* [ sin(*f*_{x}*t* + *φ*) + sin((*f*_{x} + *δ*)*t*) ] e^{−*λt*}', '*y* = ½ *A* [ sin *f*_{y}*t* + sin((*f*_{y} − *δ*)*t* + *φ*/2) ] e^{−*λt*}', '*z* = ½ *ζA* [ sin(*f*_{z}*t* + 0.3*φ*) + sin((*f*_{z} + 1.3*δ*)*t*) ] e^{−*λt*}'],
+    rows: P => [tRow('harmono', P, 'fx', 'fx'), tRow('harmono', P, 'fy', 'fy'), tRow('harmono', P, 'fz', 'fz'), tRow('harmono', P, 'δ', 'detune'),
+      tRow('harmono', P, 'φ', 'phase'), tRow('harmono', P, 'λ', 'decay'), tRow('harmono', P, 'T', 'duration'), tRow('harmono', P, 'ζ', 'zAmt')],
+    notes: P => [['FREQUENCY RATIO', ratioStr([P.fx, P.fy, P.fz])], ['DECAY', 'λ = ' + tVal('harmono', P, 'decay') + ', ends at ' + Math.round(Math.exp(-P.decay * P.duration) * 100) + ' %'], ['DURATION', 'T = ' + tVal('harmono', P, 'duration')]]
+  },
+  lissajous: {
+    family: () => '3-D Lissajous',
+    eq: () => ['*x* = *A* sin(*a t* + *φ*_{1})', '*y* = *A* sin(*b t* + *φ*_{2})', '*z* = *A* sin(*c t* + *φ*_{3})', 'layer *k* :   phase + *kΔ*,   *b* + *kη*,   *c* − *kη*'],
+    rows: P => [tRow('lissajous', P, 'a', 'a'), tRow('lissajous', P, 'b', 'b'), tRow('lissajous', P, 'c', 'c'), tRow('lissajous', P, 'n', 'layers'),
+      tRow('lissajous', P, 'φ1', 'ph1'), tRow('lissajous', P, 'φ2', 'ph2'), tRow('lissajous', P, 'φ3', 'ph3'), tRow('lissajous', P, 'Δ', 'layerPhase')],
+    notes: P => [['FREQUENCY RATIO', ratioStr([P.a, P.b, P.c])], ['LAYERS', Math.round(P.layers) + ', Δ = ' + tVal('lissajous', P, 'layerPhase')], ['DETUNE', 'η = ' + tVal('lissajous', P, 'detune')]]
+  },
+  ripples: {
+    family: () => 'Ripple rings',
+    eq: () => ['*r*_{k} = *r*_{0} + *kΔ*', '*ρ*_{k}(*θ*) = 1.25 *r*_{k} [ 1 + *λ* sin(*mθ* + *ωt* + *kτ*) ]', '*y*_{k} = *h* sin(1.25 *κ r*_{k} − *vt*)'],
+    rows: P => [tRow('ripples', P, 'n', 'rings'), tRow('ripples', P, 'r₀', 'r0'), tRow('ripples', P, 'Δ', 'spacing'), tRow('ripples', P, 'h', 'amp'),
+      tRow('ripples', P, 'κ', 'waveK'), tRow('ripples', P, 'm', 'lobes'), tRow('ripples', P, 'λ', 'lobeAmp'), tRow('ripples', P, 'ε', 'ellipt')],
+    notes: P => [['RINGS', Math.round(P.rings) + ', Δ = ' + tVal('ripples', P, 'spacing')], ['LOBES', Math.round(P.lobes) > 0 ? fold(Math.round(P.lobes)) + ' symmetry' : 'circular'],
+      P.waveK > 0 ? ['WAVELENGTH', '2π / 1.25κ = ' + (TAU / (1.25 * P.waveK)).toFixed(2)] : ['WAVE', 'flat']]
+  }
+};
+function presetNameOf(sk, Pv) {   // the preset these values match, or ''
+  const S0 = SHAPES[sk], d = defaults(sk);
+  for (const name in S0.presets) {
+    const o = Object.assign({}, d, S0.presets[name]);
+    if (S0.params.every(p => p.kind === 's' ? o[p.key] === Pv[p.key] : Math.abs(o[p.key] - Pv[p.key]) < 1e-4)) return name;
+  }
+  return '';
+}
+const techDate = () => { try { return new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).replace(/\./g, '').toUpperCase(); } catch (e) { return new Date().toISOString().slice(0, 10); } };
+function techId(s) { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); } return 'SL-' + (h >>> 0).toString(16).toUpperCase().padStart(8, '0').slice(0, 6); }
+function techState(o) {
+  const on = o.overlay !== 'off';
+  return { on, full: on && o.overlay === 'full', title: on && o.tTitle, params: on && o.tParams, eq: on && o.tEq, frame: on && o.tFrame, grid: on && o.tGrid, callouts: on && o.overlay === 'full' && o.tCallouts };
+}
+const capTextOf = (o, snap) => o.caption ? (o.capText === 'custom' && o.capCustom.trim() ? o.capCustom : snap.name).trim() : '';
+
+/* The layout: measures every block and works out the plate rectangle the shape is framed in. */
+function techPlan(snap, W, H, o, th, lab) {
+  const u = Math.min(W, H) / 1000, c = tCtx(), T = techState(o), tech = TECH[snap.key], sk = snap.key, Pv = snap.P;
+  const fm = 36 * u, pad = 24 * u, left = fm + pad, right = W - fm - pad, top = fm + pad, bot = H - fm - pad, availW = right - left;
+  const lw = u * 0.9 >= 1 ? Math.round(u * 0.9) : Math.max(0.5, u * 0.9);
+  const plan = { u, th, T, W, H, fm, pad, left, right, top, bot, lw, off: lw < 1 || Math.round(lw) % 2 === 1 ? 0.5 : 0, rect: { x: 0, y: 0, w: W, h: H }, blocks: {}, avoid: [] };
+  const LAB = 8.8 * u, LABSP = LAB * 0.22, MONO = 11.8 * u;
+  // parameters (top right)
+  let parW = 0;
+  if (T.params && tech) {
+    const all = tech.rows(Pv), n = Math.min(all.length, T.full ? 8 : 4), rows = all.slice(0, n), ncol = n > 4 ? 2 : 1, per = Math.ceil(n / ncol);
+    tFont(c, 400, MONO, TFONT.mono); let sw = 0, vw = 0; rows.forEach(r => { sw = Math.max(sw, c.measureText(r[0]).width); vw = Math.max(vw, c.measureText(r[1]).width); });
+    tFont(c, 600, 8.8 * u, TFONT.sans); const lbW = spacedW(c, 'PARAMETERS', 8.8 * u * 0.22) + 10 * u;
+    let colW = sw + vw + 26 * u; const gap = 30 * u; parW = ncol * colW + (ncol - 1) * gap; if (parW < lbW) { parW = lbW; colW = lbW; }
+    const h = 15 * u + 15 * u + (per - 1) * 19 * u + 4 * u;
+    plan.blocks.params = { x: right - parW, y: top, w: parW, h, rows, ncol, per, colW, gap, sw };
+  }
+  // equation (top left)
+  if (T.eq && tech) {
+    const lines = tech.eq(Pv).map(parseMk), fs0 = 16.5 * u, maxW = Math.max(200 * u, parW ? availW - parW - 56 * u : availW * 0.62);
+    let ww = 0; lines.forEach(r => { ww = Math.max(ww, mkWidth(c, r, fs0)); });
+    const fs = fs0 * Math.max(0.5, Math.min(1, maxW / ww)), pitch = fs * 1.7;
+    tFont(c, 600, LAB, TFONT.sans); const lbW = spacedW(c, 'EQUATION', LABSP);
+    let w = 0; lines.forEach(r => { w = Math.max(w, mkWidth(c, r, fs)); }); w = Math.max(w, lbW);
+    plan.blocks.eq = { x: left, y: top, w, h: 15 * u + 14 * u + fs * 0.75 + (lines.length - 1) * pitch + fs * 0.5, lines, fs, pitch };
+  }
+  // title block (bottom left)
+  if (T.title && tech) {
+    const fam = tech.family(Pv).toUpperCase(), nm = (o.plateTitle || '').trim() || snap.preset || 'Custom variation';
+    const rows = [['DATE', techDate()], ['SIZE', lab[0] + ' × ' + lab[1] + ' PX'], ['ID', techId(snap.link)]];
+    tFont(c, 600, LAB, TFONT.sans); const famW = spacedW(c, fam, LABSP);
+    let nmFs = 23.5 * u; tFont(c, 400, nmFs, TFONT.sans); let nmW = c.measureText(nm).width;
+    const maxW = Math.max(260 * u, availW * 0.5); if (nmW > maxW) { nmFs *= Math.max(0.55, maxW / nmW); tFont(c, 400, nmFs, TFONT.sans); nmW = c.measureText(nm).width; }
+    const cols = rows.map(r => { tFont(c, 600, LAB * 0.95, TFONT.sans); const a = spacedW(c, r[0], LAB * 0.2); tFont(c, 400, MONO, TFONT.mono); return Math.max(a, c.measureText(r[1]).width); });
+    const colGap = 26 * u, rowW = cols.reduce((a, b) => a + b, 0) + colGap * (cols.length - 1), w = Math.max(famW, nmW, rowW);
+    const h = 86 * u; plan.blocks.title = { x: left, y: bot - h, w, h, fam, nm, nmFs, rows, cols, colGap };
+  }
+  const capText = capTextOf(o, snap);
+  plan.capText = capText;
+  // the plate: the rectangle the shape is framed in
+  const topH = Math.max(plan.blocks.eq ? plan.blocks.eq.h : 0, plan.blocks.params ? plan.blocks.params.h : 0);
+  const botH = plan.blocks.title ? plan.blocks.title.h : (T.on && capText ? 16 * u : 0);
+  if (T.on && (T.frame || topH || botH)) {
+    const y0 = fm + (topH ? pad + topH + 10 * u : 0), y1 = H - fm - (botH ? pad + botH + 10 * u : 0);
+    plan.rect = { x: fm, y: y0, w: W - 2 * fm, h: Math.max(100 * u, y1 - y0) };
+  }
+  ['eq', 'params', 'title'].forEach(k => { const b = plan.blocks[k]; if (b) plan.avoid.push([b.x - 8 * u, b.y - 8 * u, b.w + 16 * u, b.h + 16 * u]); });
+  return plan;
+}
+
+function techGrid(c, plan, area) {
+  const { u, th, W, H } = plan, R = plan.rect, ox = R.x + R.w / 2, oy = R.y + R.h / 2, step = 24 * u * 5;
+  c.save(); c.beginPath(); c.rect(area.x, area.y, area.w, area.h); plan.avoid.forEach(a => c.rect(a[0], a[1], a[2], a[3])); c.clip('evenodd');
+  c.lineWidth = plan.lw; c.strokeStyle = tInk(th, 'dim', 0.26); c.beginPath();
+  if (plan.gridType === 'square') {
+    for (let k = -Math.ceil((ox - area.x) / step); ox + k * step <= area.x + area.w; k++) { const x = Math.round(ox + k * step - plan.off) + plan.off; c.moveTo(x, area.y); c.lineTo(x, area.y + area.h); }
+    for (let k = -Math.ceil((oy - area.y) / step); oy + k * step <= area.y + area.h; k++) { const y = Math.round(oy + k * step - plan.off) + plan.off; c.moveTo(area.x, y); c.lineTo(area.x + area.w, y); }
+  } else {
+    const rs = 90 * u, rmax = Math.hypot(Math.max(ox - area.x, area.x + area.w - ox), Math.max(oy - area.y, area.y + area.h - oy));
+    for (let r = rs; r <= rmax + rs; r += rs) { c.moveTo(ox + r, oy); c.arc(ox, oy, r, 0, TAU); }
+    for (let i = 0; i < 24; i++) { const a = i * Math.PI / 12, ca = Math.cos(a), sa = Math.sin(a); c.moveTo(ox + ca * rs * 0.5, oy + sa * rs * 0.5); c.lineTo(ox + ca * rmax * 1.1, oy + sa * rmax * 1.1); }
+  }
+  c.stroke(); c.restore();
+}
+function techFrame(c, plan) {
+  const { u, th, W, H, fm, lw } = plan, R = plan.rect, ox = R.x + R.w / 2, oy = R.y + R.h / 2, sn = v => Math.round(v - plan.off) + plan.off;
+  const x0 = sn(fm), x1 = sn(W - fm), y0 = sn(fm), y1 = sn(H - fm), step = 24 * u;
+  c.lineWidth = lw; c.strokeStyle = tInk(th, 'dim', 0.85); c.lineCap = 'butt';
+  c.strokeRect(x0, y0, x1 - x0, y1 - y0);
+  c.beginPath();
+  for (let k = -Math.floor((ox - x0) / step); ox + k * step < x1; k++) {
+    const x = sn(ox + k * step); if (x <= x0 + 2 * u || x >= x1 - 2 * u) continue; const len = (k === 0 ? 16 : k % 5 === 0 ? 10 : 5) * u;
+    c.moveTo(x, y0); c.lineTo(x, y0 + len); c.moveTo(x, y1); c.lineTo(x, y1 - len);
+  }
+  for (let k = -Math.floor((oy - y0) / step); oy + k * step < y1; k++) {
+    const y = sn(oy + k * step); if (y <= y0 + 2 * u || y >= y1 - 2 * u) continue; const len = (k === 0 ? 16 : k % 5 === 0 ? 10 : 5) * u;
+    c.moveTo(x0, y); c.lineTo(x0 + len, y); c.moveTo(x1, y); c.lineTo(x1 - len, y);
+  }
+  c.stroke();
+  // centre mark: a small ring with four short arms, over the middle of the shape
+  c.strokeStyle = tInk(th, 'dim', 0.7); c.beginPath(); c.moveTo(ox + 3.5 * u, oy); c.arc(ox, oy, 3.5 * u, 0, TAU);
+  [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(d => { c.moveTo(ox + d[0] * 8 * u, oy + d[1] * 8 * u); c.lineTo(ox + d[0] * 20 * u, oy + d[1] * 20 * u); });
+  c.stroke();
+}
+function techBlocks(c, plan) {
+  const { u, th, lw } = plan, b = plan.blocks, LAB = 8.8 * u, LABSP = LAB * 0.22, MONO = 11.8 * u, sn = v => Math.round(v - plan.off) + plan.off;
+  c.textBaseline = 'alphabetic'; c.lineWidth = lw;
+  const rule = (x, y, w) => { c.strokeStyle = tInk(th, 'dim', 0.7); c.beginPath(); c.moveTo(x, sn(y)); c.lineTo(x + w, sn(y)); c.stroke(); };
+  if (b.eq) {
+    const e = b.eq; tFont(c, 600, LAB, TFONT.sans); c.fillStyle = tInk(th, 'dim', 1); drawSpaced(c, 'EQUATION', e.x, e.y + 9 * u, LABSP, 'left'); rule(e.x, e.y + 15 * u, e.w);
+    c.fillStyle = tInk(th, 'fg', 0.9); e.lines.forEach((r, i) => drawMk(c, r, e.x, e.y + 15 * u + 14 * u + e.fs * 0.75 + i * e.pitch, e.fs));
+  }
+  if (b.params) {
+    const p = b.params; tFont(c, 600, LAB, TFONT.sans); c.fillStyle = tInk(th, 'dim', 1); drawSpaced(c, 'PARAMETERS', p.x, p.y + 9 * u, LABSP, 'left'); rule(p.x, p.y + 15 * u, p.w);
+    p.rows.forEach((r, i) => {
+      const col = Math.floor(i / p.per), row = i % p.per, x = p.x + col * (p.colW + p.gap), y = p.y + 31 * u + row * 19 * u;
+      tFont(c, 400, MONO, TFONT.mono); c.textAlign = 'left'; c.fillStyle = tInk(th, 'dim', 1); c.fillText(r[0], x, y);
+      c.textAlign = 'right'; c.fillStyle = tInk(th, 'fg', 0.9); c.fillText(r[1], x + p.colW, y);
+    });
+    c.textAlign = 'left';
+  }
+  if (b.title) {
+    const t = b.title; c.fillStyle = tInk(th, 'dim', 1); tFont(c, 600, LAB, TFONT.sans); drawSpaced(c, t.fam, t.x, t.y + 9 * u, LABSP, 'left');
+    c.fillStyle = tInk(th, 'fg', 0.95); tFont(c, 400, t.nmFs, TFONT.sans); c.textAlign = 'left'; c.fillText(t.nm, t.x, t.y + 37 * u);
+    rule(t.x, t.y + 48 * u, t.w);
+    let x = t.x; t.rows.forEach((r, i) => {
+      c.fillStyle = tInk(th, 'dim', 1); tFont(c, 600, LAB * 0.95, TFONT.sans); drawSpaced(c, r[0], x, t.y + 66 * u, LAB * 0.2, 'left');
+      c.fillStyle = tInk(th, 'fg', 0.9); tFont(c, 400, MONO, TFONT.mono); c.textAlign = 'left'; c.fillText(r[1], x, t.y + 82 * u); x += t.cols[i] + t.colGap;
+    });
+  }
+}
+/* Callouts (Full): three short notes in the emptiest corners of the plate, each with a hairline leader to the nearest point of the shape. */
+function techCallouts(plan, F, snap) {
+  const { u } = plan, R = plan.rect, c = tCtx(), tech = TECH[snap.key]; if (!tech) return [];
+  const e = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(snap.rx, snap.ry, 0, 'YXZ')).elements, p = snap.pos, n = p.length / 3, stp = Math.max(1, Math.floor(n / 24000));
+  const pts = []; for (let i = 0; i < n; i += stp) {
+    const x = p[i*3], y = p[i*3+1], z = p[i*3+2], depth = F.d - (e[2]*x + e[6]*y + e[10]*z); if (depth < 0.06) continue;
+    pts.push((((e[0]*x + e[4]*y + e[8]*z) / depth) - F.L0) / F.du, (F.T0 - ((e[1]*x + e[5]*y + e[9]*z) / depth)) / F.du);
+  }
+  let bx0 = Infinity, bx1 = -Infinity, by0 = Infinity, by1 = -Infinity;
+  for (let i = 0; i < pts.length; i += 2) { if (pts[i] < bx0) bx0 = pts[i]; if (pts[i] > bx1) bx1 = pts[i]; if (pts[i+1] < by0) by0 = pts[i+1]; if (pts[i+1] > by1) by1 = pts[i+1]; }
+  if (!(bx1 > bx0)) return [];
+  const cell = 10 * u, cw = Math.ceil(R.w / cell), ch = Math.ceil(R.h / cell), occ = new Uint8Array(cw * ch);
+  for (let i = 0; i < pts.length; i += 2) { const gx = Math.floor((pts[i] - R.x) / cell), gy = Math.floor((pts[i+1] - R.y) / cell); if (gx >= 0 && gy >= 0 && gx < cw && gy < ch) occ[gy * cw + gx] = 1; }
+  const score = (x, y, w, h) => { let s = 0; for (let gy = Math.floor((y - R.y) / cell); gy <= Math.floor((y + h - R.y) / cell); gy++) for (let gx = Math.floor((x - R.x) / cell); gx <= Math.floor((x + w - R.x) / cell); gx++) if (gx >= 0 && gy >= 0 && gx < cw && gy < ch) s += occ[gy * cw + gx]; return s; };
+  const notes = tech.notes(snap.P).slice(0, 3), LAB = 8.8 * u, MONO = 11.8 * u, gap = 20 * u, items = [];
+  const sized = notes.map(nt => { tFont(c, 600, LAB, TFONT.sans); const a = spacedW(c, nt[0], LAB * 0.22); tFont(c, 400, MONO, TFONT.mono); return { nt, w: Math.max(a, c.measureText(nt[1]).width), h: 31 * u }; });
+  const order = ['TL', 'BR', 'TR', 'BL'], used = [];
+  for (const it of sized) {
+    for (const s of order) {
+      if (used.indexOf(s) >= 0) continue;
+      const x = s[1] === 'L' ? Math.max(plan.left, bx0 - 50 * u - it.w) : Math.min(plan.right - it.w, bx1 + 50 * u), y = s[0] === 'T' ? Math.max(R.y + gap, by0 - 46 * u - it.h) : Math.min(R.y + R.h - gap - it.h, by1 + 46 * u);
+      if (score(x - 6 * u, y - 6 * u, it.w + 12 * u, it.h + 12 * u) <= 1) { used.push(s); items.push(Object.assign({ x, y, top: s[0] === 'T', right: s[1] === 'R' }, it)); break; }
+    }
+  }
+  items.forEach(it => {   // the nearest shape point to the end of the shelf that faces the shape
+    const sx = it.right ? it.x : it.x + it.w, sy = it.top ? it.y + it.h + 3 * u : it.y - 3 * u; let bd = Infinity, bx = 0, by = 0;
+    for (let i = 0; i < pts.length; i += 2) { const d = (pts[i] - sx) ** 2 + (pts[i+1] - sy) ** 2; if (d < bd) { bd = d; bx = pts[i]; by = pts[i+1]; } }
+    it.sx = sx; it.sy = sy; it.tx = bx; it.ty = by; it.ok = bd < Infinity;
+    plan.avoid.push([it.x - 6 * u, it.y - 6 * u, it.w + 12 * u, it.h + 12 * u]);
+  });
+  return items.filter(it => it.ok);
+}
+function techDrawCallouts(c, plan, items) {
+  const { u, th, lw } = plan, LAB = 8.8 * u, MONO = 11.8 * u; c.lineWidth = lw; c.textBaseline = 'alphabetic';
+  items.forEach(it => {
+    c.fillStyle = tInk(th, 'dim', 1); tFont(c, 600, LAB, TFONT.sans); drawSpaced(c, it.nt[0], it.x, it.y + 9 * u, LAB * 0.22, 'left');
+    c.fillStyle = tInk(th, 'fg', 0.9); tFont(c, 400, MONO, TFONT.mono); c.textAlign = 'left'; c.fillText(it.nt[1], it.x, it.y + 25 * u);
+    const shelfY = it.top ? it.y + it.h + 3 * u : it.y - 3 * u, dx = it.tx - it.sx, dy = it.ty - it.sy, L = Math.hypot(dx, dy) || 1, r = 3 * u;
+    c.strokeStyle = tInk(th, 'dim', 0.9); c.beginPath();
+    c.moveTo(it.x, shelfY); c.lineTo(it.x + it.w, shelfY);          // shelf under (or over) the note
+    c.moveTo(it.sx, shelfY); c.lineTo(it.tx - dx / L * r, it.ty - dy / L * r);   // leader
+    c.moveTo(it.tx + r, it.ty); c.arc(it.tx, it.ty, r, 0, TAU); c.stroke();
+  });
+}
+function techLegend(c, plan, o) {   // caption and credit, laid out with the blocks so they never collide
+  const { u, th, W, H, T } = plan, text = plan.capText; c.textBaseline = 'alphabetic';
+  if (o.credit) {
+    c.fillStyle = tInk(th, 'dim', 1); tFont(c, 500, 9.2 * u, TFONT.sans);
+    const sp = 9.2 * u * 0.26; let fs = 9.2 * u, w = spacedW(c, CREDIT_TEXT.toUpperCase(), sp);
+    if (w > W * 0.9) { fs *= W * 0.9 / w; tFont(c, 500, fs, TFONT.sans); }
+    drawSpaced(c, CREDIT_TEXT.toUpperCase(), W / 2, H - 14 * u, fs * 0.26, 'center');
+  }
+  if (!text) return;
+  if (T.on) {   // bottom right, on the title block's baseline
+    const x1 = plan.right, x0 = plan.blocks.title ? plan.blocks.title.x + plan.blocks.title.w + 32 * u : plan.left, maxW = Math.max(80 * u, x1 - x0);
+    let fs = 15 * u; tFont(c, 400, fs, TFONT.sans); let w = spacedW(c, text, fs * 0.06); if (w > maxW) { fs *= Math.max(0.55, maxW / w); tFont(c, 400, fs, TFONT.sans); }
+    c.fillStyle = tInk(th, 'fg', 0.85); drawSpaced(c, text, x1, plan.bot - 4 * u, fs * 0.06, 'right');
+  } else if (o.credit) {   // no overlay: centred, just above the credit
+    let fs = 15 * u; tFont(c, 400, fs, TFONT.sans); const w = spacedW(c, text, fs * 0.06), maxW = W * 0.84; if (w > maxW) { fs *= maxW / w; tFont(c, 400, fs, TFONT.sans); }
+    c.fillStyle = tInk(th, 'fg', 0.88); drawSpaced(c, text, W / 2, H - 38 * u, fs * 0.06, 'center');
+  } else posterCaption(c, W, H, th, text, o.margin);   // caption only, no overlay, no credit: the original bottom-right caption
+}
+function techDraw(c, plan, F, snap, o) {
+  c.save();
+  const T = plan.T; plan.gridType = o.gridType;
+  const area = T.frame ? { x: plan.fm, y: plan.fm, w: plan.W - 2 * plan.fm, h: plan.H - 2 * plan.fm } : plan.rect;
+  const items = T.callouts ? techCallouts(plan, F, snap) : [];
+  if (T.grid) techGrid(c, plan, area);
+  if (T.frame) techFrame(c, plan);
+  if (T.on) techBlocks(c, plan);
+  if (items.length) techDrawCallouts(c, plan, items);
+  techLegend(c, plan, o);
+  c.restore();
+}
+
+async function renderPoster(snap, W, H, o, job, tick, lab) {   // -> a W x H canvas; throws {memory:true} if the device can't
   const th = posterTheme(o), clear = o.bg === 'transparent' ? (th === 'light' ? 0xffffff : 0x000000) : THEMES[th].bg;
   ptrace('alloc'); const out = allocCanvas(W, H); if (!out) throw { memory: true };
   let geo = null, mtl = null, small = null; ptrace('alloc done');
   try {
-    const ctx = out.getContext('2d'), F = posterFrame(snap, W, H, o.frame, o.margin), r = posterRenderer(), gl = r.getContext();
+    const ctx = out.getContext('2d'), plan = techPlan(snap, W, H, o, th, lab || [W, H]), F = posterFrame(snap, W, H, o.frame, o.margin, plan.rect), r = posterRenderer(), gl = r.getContext();
     const lim = Math.min(r.capabilities.maxTextureSize, gl.getParameter(gl.MAX_RENDERBUFFER_SIZE), ...gl.getParameter(gl.MAX_VIEWPORT_DIMS));
     const T = Math.max(256, Math.min(posterTest.tile, lim)), tw = Math.min(T, W), th2 = Math.min(T, H), cols = Math.ceil(W / tw), rows = Math.ceil(H / th2);
     const steps = cols * rows + (o.bg === 'transparent' ? 2 : 1); let done = 0;
@@ -1278,7 +1621,7 @@ async function renderPoster(snap, W, H, o, job, tick) {   // -> a W x H canvas; 
     const sc = new THREE.Scene(), grp = new THREE.Group(), mesh = new THREE.Mesh(geo, mtl);
     grp.rotation.order = 'YXZ'; grp.rotation.set(snap.rx, snap.ry, 0); mesh.frustumCulled = false; grp.add(mesh); sc.add(grp);
     const near = 0.05, cam = new THREE.PerspectiveCamera(42, W / H, near, 100); cam.position.set(0, 0, F.d); cam.lookAt(0, 0, 0);
-    const L0 = F.uc - F.hw, T0 = F.vc + F.hh, du = 2 * F.hw / W, dv = 2 * F.hh / H;
+    const L0 = F.L0, T0 = F.T0, du = F.du, dv = F.du;
     for (let ty = 0; ty < rows; ty++) for (let tx = 0; tx < cols; tx++) {
       if (job.cancelled) throw { cancelled: true };
       const x0 = tx * tw, y0 = ty * th2, cw = Math.min(tw, W - x0), ch = Math.min(th2, H - y0);
@@ -1297,7 +1640,7 @@ async function renderPoster(snap, W, H, o, job, tick) {   // -> a W x H canvas; 
     if (small) await posterGlow(ctx, small, W, H, th, snap.G, F.glowPx, job);
     ptrace('glow'); tick(++done / steps); await yieldUI();
     if (o.bg === 'transparent') await posterAlpha(ctx, W, H, th, job, f => tick((done + f) / steps));
-    if (o.caption) posterCaption(ctx, W, H, th, o.capText === 'custom' && o.capCustom.trim() ? o.capCustom : snap.name, o.margin);
+    techDraw(ctx, plan, F, snap, o);   // overlay, caption and credit, on top of the finished poster
     return out;
   } catch (e) { freeCanvas(out); throw e; }
   finally { if (geo) geo.dispose(); if (mtl) mtl.dispose(); freeCanvas(small); }
@@ -1390,6 +1733,12 @@ function syncPosterForm() {
   $('pMargin').value = popts.margin; $('pMarginV').textContent = popts.margin + '%';
   $('pCap').checked = popts.caption; $('pCapOpts').hidden = !popts.caption; $('pCapCustom').hidden = popts.capText !== 'custom';
   if (document.activeElement !== $('pCapCustom')) $('pCapCustom').value = popts.capCustom;
+  document.querySelectorAll('#pOv button').forEach(b => b.classList.toggle('on', b.dataset.v === popts.overlay));
+  document.querySelectorAll('#pGridType button').forEach(b => b.classList.toggle('on', b.dataset.v === popts.gridType));
+  $('pOvOpts').hidden = popts.overlay === 'off'; $('pGridType').hidden = !popts.tGrid;
+  [['pTTitle', 'tTitle'], ['pTParams', 'tParams'], ['pTEq', 'tEq'], ['pTFrame', 'tFrame'], ['pTGrid', 'tGrid'], ['pTCallouts', 'tCallouts'], ['pCredit', 'credit']].forEach(([id, k]) => { $(id).checked = popts[k]; });
+  $('pTCallouts').disabled = popts.overlay !== 'full'; $('pTCalloutsL').style.opacity = popts.overlay === 'full' ? '' : '.55';
+  if (document.activeElement !== $('pTitle')) $('pTitle').value = popts.plateTitle;
   const [W, H] = posterDims(popts); $('pvSize').textContent = W + ' × ' + H + ' px PNG' + (popts.bg === 'transparent' ? ', transparent' : '');
 }
 function posterStatus(t, bad) { const s = $('pStatus'); s.textContent = t || ''; s.classList.toggle('bad', !!bad); }
@@ -1402,7 +1751,7 @@ async function renderPreview() {
   try {
     const [W, H] = posterDims(popts), box = $('pvBox'), bw = Math.max(60, box.clientWidth - 4), bh = Math.max(60, box.clientHeight - 4);
     const k = Math.min(bw / W, bh / H), cw = Math.max(8, Math.round(W * k)), ch = Math.max(8, Math.round(H * k)), dpr = Math.min(2, window.devicePixelRatio || 1);
-    const c = await renderPoster(posterSnapshot(), Math.round(cw * dpr), Math.round(ch * dpr), popts, { cancelled: false }, () => {});
+    const c = await renderPoster(posterSnapshot(), Math.round(cw * dpr), Math.round(ch * dpr), popts, { cancelled: false }, () => {}, [W, H]);
     const pv = $('pvCanvas'); pv.width = c.width; pv.height = c.height; pv.style.width = cw + 'px'; pv.style.height = ch + 'px';
     pv.classList.toggle('tr', popts.bg === 'transparent'); pv.getContext('2d').drawImage(c, 0, 0); freeCanvas(c);
   } catch (e) { posterTest.lastError = e; }
@@ -1434,7 +1783,7 @@ async function exportPoster() {
       posterStatus('Rendering ' + w + ' × ' + h + (reduced ? ' (reduced to fit this device’s memory)' : '') + '…', reduced);
       let c = null;
       try {
-        c = await renderPoster(snap, w, h, o, job, f => posterProgress(f * 0.9));
+        c = await renderPoster(snap, w, h, o, job, f => posterProgress(f * 0.9), [w, h]);
         posterStatus('Encoding PNG…', reduced); posterProgress(0.9); await yieldUI();
         ptrace('encode');
         let png = await encodePNG(c, o.bg !== 'transparent', snap.link, job, f => posterProgress(0.9 + f * 0.1));
@@ -1505,9 +1854,11 @@ $('pSize').addEventListener('change', e => { popts.size = e.target.value; savePo
   $(id).addEventListener('input', e => { const v = Math.round(Number(e.target.value)); if (Number.isFinite(v) && v >= POSTER_MIN && v <= POSTER_MAX) { popts[id === 'pW' ? 'w' : 'h'] = v; savePosterOpts(); } });
   $(id).addEventListener('change', () => { popts = cleanPoster(Object.assign(popts, { [id === 'pW' ? 'w' : 'h']: $(id).value })); $(id).value = popts[id === 'pW' ? 'w' : 'h']; savePosterOpts(); });
 });
-[['pTheme', 'theme'], ['pBg', 'bg'], ['pFrame', 'frame'], ['pCapText', 'capText']].forEach(([id, k]) => document.querySelectorAll('#' + id + ' button').forEach(b => b.addEventListener('click', () => { popts[k] = b.dataset.v; savePosterOpts(); })));
+[['pTheme', 'theme'], ['pBg', 'bg'], ['pFrame', 'frame'], ['pCapText', 'capText'], ['pOv', 'overlay'], ['pGridType', 'gridType']].forEach(([id, k]) => document.querySelectorAll('#' + id + ' button').forEach(b => b.addEventListener('click', () => { popts[k] = b.dataset.v; savePosterOpts(); })));
 $('pMargin').addEventListener('input', e => { popts.margin = +e.target.value; savePosterOpts(); });
 $('pCap').addEventListener('change', e => { popts.caption = e.target.checked; savePosterOpts(); });
+[['pTTitle', 'tTitle'], ['pTParams', 'tParams'], ['pTEq', 'tEq'], ['pTFrame', 'tFrame'], ['pTGrid', 'tGrid'], ['pTCallouts', 'tCallouts'], ['pCredit', 'credit']].forEach(([id, k]) => $(id).addEventListener('change', e => { popts[k] = e.target.checked; savePosterOpts(); }));
+$('pTitle').addEventListener('input', e => { popts.plateTitle = e.target.value.slice(0, 60); savePosterOpts(); });
 $('pCapCustom').addEventListener('input', e => { popts.capCustom = e.target.value.slice(0, 80); savePosterOpts(); });
 $('loadPoster').addEventListener('click', () => $('posterFile').click());
 $('posterFile').addEventListener('change', e => { const f = e.target.files && e.target.files[0]; e.target.value = ''; loadPoster(f); });
@@ -1536,7 +1887,7 @@ window.ShapeLab = { SHAPES, get P() { return P; }, G, get shape() { return shape
   get quality() { return quality; }, setQuality: q => setQuality(q, false),
   freeze(t) { paused = true; $('pause').checked = true; clockT = t || 0; dirty = true; }, view, setSpin: v => { spin = v; },
   poster: { test: posterTest, readPngText, loadPoster, exportPoster, get last() { return lastPoster; }, get busy() { return !!pjob; },
-    render: (o, w, h) => renderPoster(posterSnapshot(), w, h, cleanPoster(o), { cancelled: false }, () => {}) } };
+    render: (o, w, h, lab) => renderPoster(posterSnapshot(), w, h, cleanPoster(o), { cancelled: false }, () => {}, lab || [w, h]) } };
 requestAnimationFrame(frame);
 })();
 </script>
