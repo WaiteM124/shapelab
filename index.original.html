@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ShapeLab - offline shape explorer</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --fg:#d8dde6; --dim:#7b8494; --line:#232833; --acc:#9fd4ff; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; background:#000; color:var(--fg); font:12px/1.35 "Segoe UI",system-ui,sans-serif; overflow:hidden; }
+  #stage { position:absolute; top:0; bottom:0; right:0; left:310px; }
+  body.nopanel #stage { left:0; }
+  #stage canvas { position:absolute; inset:0; width:100%; height:100%; display:block; }
+  #glow { pointer-events:none; filter:blur(7px) brightness(1.9); mix-blend-mode:screen; opacity:.7; }
+  #panel { position:absolute; top:0; left:0; bottom:0; width:310px; overflow-y:auto; padding:10px 12px 40px;
+           background:linear-gradient(90deg,rgba(6,8,12,.92),rgba(6,8,12,.78)); border-right:1px solid var(--line); z-index:5; }
+  #panel.hidden { display:none; }
+  h1 { font-size:13px; letter-spacing:.18em; text-transform:uppercase; margin:2px 0 8px; font-weight:600; color:#fff; }
+  h2 { font-size:10px; letter-spacing:.16em; text-transform:uppercase; color:var(--dim); margin:14px 0 4px; font-weight:600; border-top:1px solid var(--line); padding-top:8px; }
+  select,button,textarea { background:#10141b; color:var(--fg); border:1px solid #2b3240; border-radius:3px; font:inherit; padding:4px 7px; }
+  select { width:100%; margin:2px 0 4px; }
+  button { cursor:pointer; } button:hover { border-color:var(--acc); color:#fff; }
+  .row { display:flex; gap:5px; margin:4px 0; } .row > * { flex:1; }
+  .p { margin:5px 0 1px; } .p label { display:flex; justify-content:space-between; color:#aab2c0; }
+  .p label span.v { color:var(--acc); font-variant-numeric:tabular-nums; }
+  input[type=range] { width:100%; margin:0; height:16px; accent-color:#9fd4ff; background:transparent; }
+  .chk { display:flex; align-items:center; gap:6px; margin:6px 0; color:#aab2c0; }
+  textarea { width:100%; height:92px; resize:vertical; font:11px/1.3 Consolas,monospace; margin-top:4px; }
+  #help { position:absolute; right:12px; bottom:10px; max-width:420px; text-align:right; color:#667086; font-size:11px; z-index:4; pointer-events:none; }
+  #hud { position:absolute; right:12px; top:8px; color:#566074; font-size:11px; z-index:4; pointer-events:none; text-align:right; }
+  #toggle { position:absolute; top:8px; left:320px; z-index:6; opacity:.5; padding:2px 8px; }
+  #panel.hidden ~ #toggle { left:8px; }
+  #msg { color:#7fdc9a; min-height:14px; margin-top:3px; }
+  ::-webkit-scrollbar { width:8px; } ::-webkit-scrollbar-thumb { background:#252b38; border-radius:4px; }
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="glow"></canvas></div>
+<div id="panel">
+  <h1>ShapeLab</h1>
+  <select id="shape"></select>
+  <div class="row"><select id="preset"></select></div>
+  <div class="row"><button id="rand">Randomise</button><button id="reset">Reset shape</button></div>
+  <div id="shapeParams"></div>
+
+  <h2>Colour &amp; line</h2>
+  <div id="globalParams"></div>
+  <label class="chk"><input type="checkbox" id="glowOn" checked> Additive glow</label>
+  <label class="chk"><input type="checkbox" id="pause"> Pause (Space)</label>
+
+  <h2>Settings</h2>
+  <div class="row"><button id="copy">Copy settings</button><button id="load">Load JSON</button></div>
+  <textarea id="json" spellcheck="false" placeholder="Settings JSON appears here. Paste JSON and press Load to restore."></textarea>
+  <div id="msg"></div>
+</div>
+<button id="toggle" title="Hide / show panel (H)">panel</button>
+<div id="hud"></div>
+<div id="help">Drag = orbit &middot; Wheel = zoom &middot; Double-click = reset view &middot; Space = pause &middot; R = randomise &middot; H = hide panel<br>Copy settings gives JSON you can hand to Claude Code to rebuild the shape in TouchDesigner.</div>
+
+<script src="lib/three.min.js"></script>
+<script>
+(function () {
+'use strict';
+const D2R = Math.PI / 180, TAU = Math.PI * 2;
+
+/* ------------------------------------------------------------ helpers */
+function rotMat(ax, ay, az) {           // R = Rz * Ry * Rx
+  const cx = Math.cos(ax), sx = Math.sin(ax), cy = Math.cos(ay), sy = Math.sin(ay), cz = Math.cos(az), sz = Math.sin(az);
+  return [cz*cy, cz*sy*sx - sz*cx, cz*sy*cx + sz*sx,
+          sz*cy, sz*sy*sx + cz*cx, sz*sy*cx - cz*sx,
+          -sy,   cy*sx,            cy*cx];
+}
+const F = (key,label,min,max,step,def,m) => ({kind:'f',key,label,min,max,step,def,m: m===undefined?0.12:m});
+const I = (key,label,min,max,def,r) => ({kind:'i',key,label,min,max,step:1,def,m:0,r:r});
+const S = (key,label,options,def) => ({kind:'s',key,label,options,def,m:0});
+const gcd = (a,b) => b ? gcd(b, a % b) : a;
+
+/* ------------------------------------------------------------ geometry writer */
+const MAXSEG = 70000, MAXV = MAXSEG * 2;
+const pos = new Float32Array(MAXV * 3), uArr = new Float32Array(MAXV), col = new Uint8Array(MAXV * 3);
+let nv = 0, px = 0, py = 0, pz = 0, pu = 0, has = false;
+const W = {
+  begin() { has = false; },
+  add(x, y, z, u) {
+    if (has && nv + 2 <= MAXV) {
+      let o = nv * 3; pos[o] = px; pos[o+1] = py; pos[o+2] = pz; uArr[nv++] = pu;
+      o = nv * 3;     pos[o] = x;  pos[o+1] = y;  pos[o+2] = z;  uArr[nv++] = u;
+    }
+    px = x; py = y; pz = z; pu = u; has = true;
+  },
+  room() { return (MAXV - nv) >> 1; }, retry: false
+};
+
+/* ------------------------------------------------------------ shapes */
+const SHAPES = {};
+
+SHAPES.ribbon = {
+  name: 'Ellipse ribbon',
+  params: [
+    I('copies','Copies',2,160,48), I('points','Points per ellipse',24,360,140,false),
+    F('rx','Ellipse width',0.2,2.5,0.01,1.25), F('ry','Ellipse height',0.05,2,0.01,0.5),
+    F('twistX','Twist X (deg/copy)',-30,30,0.05,2.5), F('twistY','Twist Y (deg/copy)',-30,30,0.05,3.2), F('twistZ','Twist Z (deg/copy)',-30,30,0.05,4.2),
+    F('scaleStep','Scale step per copy',0.9,1.1,0.0005,0.992,0.03), F('spread','Spread along X',-3,3,0.01,0,0.1),
+    F('ringR','Ring radius (0 = off)',0,2,0.01,0,0.1), F('ringArc','Ring arc (deg)',10,360,1,360,0),
+    I('orbits','Loose orbits',0,16,6), F('orbitSize','Orbit size',1,4,0.01,1.6), F('orbitSide','Orbit offset to side',0,3,0.01,0.8), F('orbitTilt','Orbit tilt (deg each)',-40,40,0.1,11)
+  ],
+  presets: {
+    'Twisted ribbon (reference)': {},
+    'Tight tube': {copies:72, twistX:5, twistY:0, twistZ:0, twistZ:0, scaleStep:1, orbits:0, rx:0.9, ry:0.9},
+    'Moebius band': {copies:96, ringR:1.1, ringArc:360, rx:0.55, ry:0.1, twistX:0, twistY:0, twistZ:1.875, scaleStep:1, orbits:0},
+    'Twisted torus': {copies:120, ringR:1.2, ringArc:360, rx:0.45, ry:0.45, twistX:0, twistY:0, twistZ:3, scaleStep:1, orbits:0, points:120},
+    'Wide orbits': {copies:36, twistX:3, twistY:5, twistZ:2, orbits:12, orbitSize:2.1, orbitSide:1.4, orbitTilt:14, scaleStep:0.99}
+  },
+  gen(P, W) {
+    const n = Math.round(P.copies), pts = Math.round(P.points);
+    for (let i = 0; i < n; i++) {
+      const f = n > 1 ? i / (n - 1) : 0;
+      const M = rotMat(P.twistX*D2R*i, P.twistY*D2R*i, P.twistZ*D2R*i);
+      const s = Math.pow(P.scaleStep, i), tx = P.spread * (f - 0.5);
+      const ang = P.ringR > 0 ? P.ringArc*D2R*i/n : 0, ca = Math.cos(ang), sa = Math.sin(ang);
+      W.begin();
+      for (let k = 0; k <= pts; k++) {
+        const th = k/pts*TAU, ex = s*P.rx*Math.cos(th), ey = s*P.ry*Math.sin(th);
+        let x = M[0]*ex + M[1]*ey, y = M[3]*ex + M[4]*ey, z = M[6]*ex + M[7]*ey;
+        if (P.ringR > 0) { x += P.ringR; const x2 = x*ca + z*sa; z = -x*sa + z*ca; x = x2; }
+        W.add(x + tx, y, z, f);
+      }
+    }
+    const no = Math.round(P.orbits), op = Math.round(pts * 1.6);
+    for (let j = 0; j < no; j++) {
+      const q = no > 1 ? j/(no-1) : 0;
+      const M = rotMat(P.orbitTilt*D2R*(j-no/2), 0, P.orbitTilt*D2R*0.5*(j-no/2) - 0.1*j);
+      const rx = P.rx*P.orbitSize*(1+0.16*j), ry = P.ry*P.orbitSize*(1+0.08*j), cx = P.orbitSide*(0.4+0.3*j);
+      W.begin();
+      for (let k = 0; k <= op; k++) {
+        const th = k/op*TAU, ex = rx*Math.cos(th) + cx, ey = ry*Math.sin(th);
+        W.add(M[0]*ex + M[1]*ey, M[3]*ex + M[4]*ey, M[6]*ex + M[7]*ey, 0.5 + 0.5*q);
+      }
+    }
+  }
+};
+
+SHAPES.spiro = {
+  name: 'Spirograph / hypotrochoid rose',
+  params: [
+    I('R','Outer radius R',2,16,8), I('r','Inner radius r',1,15,3), F('dRatio','Pen distance (x r)',0.1,2.5,0.01,0.6),
+    I('layers','Layers',1,48,14), F('layerTwist','Layer twist Y (deg)',-30,30,0.05,4), F('layerRoll','Layer roll Z (deg)',-30,30,0.05,3),
+    F('layerScale','Layer scale step',0.9,1.05,0.0005,0.985,0.03), F('depth','Layer depth (z)',-0.2,0.2,0.001,0.02,0.1),
+    I('detail','Points per turn',60,800,360,false)
+  ],
+  presets: {
+    'Layered bloom': {},
+    'Classic rose': {R:7, r:3, dRatio:0.85, layers:1, layerTwist:0, layerRoll:0, layerScale:1, depth:0},
+    'Spiral shell': {R:7, r:3, dRatio:0.9, layers:36, layerTwist:3, layerRoll:4, layerScale:0.975, depth:0.01},
+    'Star lattice': {R:11, r:7, dRatio:1.4, layers:10, layerTwist:12, layerRoll:0, layerScale:1, depth:0.05, detail:240}
+  },
+  gen(P, W) {
+    const R = Math.round(P.R), r = Math.min(Math.round(P.r), 15), g = gcd(R, r), turns = r / g;
+    const norm = 1.6 / ((R - r) + Math.abs(P.dRatio) * r + 1e-6) * 1, k = (R - r) / r, d = P.dRatio * r;
+    const pts = Math.round(P.detail * turns), nl = Math.round(P.layers);
+    for (let L = 0; L < nl; L++) {
+      const M = rotMat(0, P.layerTwist*D2R*L, P.layerRoll*D2R*L), s = Math.pow(P.layerScale, L) * norm, z0 = P.depth * (L - nl/2), u = nl > 1 ? L/(nl-1) : 0;
+      W.begin();
+      for (let i = 0; i <= pts; i++) {
+        const t = i/pts*TAU*turns;
+        const ex = s*((R-r)*Math.cos(t) + d*Math.cos(k*t)), ey = s*((R-r)*Math.sin(t) - d*Math.sin(k*t));
+        W.add(M[0]*ex + M[1]*ey, M[3]*ex + M[4]*ey, M[6]*ex + M[7]*ey + z0, u);
+      }
+    }
+  }
+};
+
+const knotCache = {};
+SHAPES.knot = {
+  name: 'Torus knot',
+  params: [
+    I('p','Winding p',1,13,2), I('q','Winding q',1,13,3), F('size','Size',0.3,2,0.01,1.0,0.1),
+    F('tube','Tube radius',0.02,0.9,0.005,0.28), I('strands','Strands round tube',1,64,18), F('strandTwist','Strand twist (turns)',0,16,0.05,3,0.2),
+    I('points','Points per strand',100,1600,700,false)
+  ],
+  presets: {
+    'Trefoil tube': {},
+    'Thin wire knot': {p:3, q:5, strands:2, tube:0.05, strandTwist:6, size:1.1, points:1400},
+    'Dense mesh': {p:3, q:7, strands:40, tube:0.22, strandTwist:1.5, points:600},
+    'Twisted cable': {p:2, q:5, strands:12, tube:0.18, strandTwist:9, size:1.1}
+  },
+  gen(P, W) {
+    const p = Math.round(P.p), q = Math.round(P.q), n = Math.min(Math.round(P.points), 1600), key = p + '/' + q + '/' + n;
+    let fr = knotCache[key];
+    if (!fr) {
+      const C = (t) => { const r = Math.cos(q*t) + 2; return [r*Math.cos(p*t)/3, r*Math.sin(p*t)/3, -Math.sin(q*t)/3]; };
+      const cx = new Float32Array(n+1), cy = new Float32Array(n+1), cz = new Float32Array(n+1), nx = new Float32Array(n+1), ny = new Float32Array(n+1), nz = new Float32Array(n+1), bx = new Float32Array(n+1), by = new Float32Array(n+1), bz = new Float32Array(n+1);
+      const h = 1e-3 ;
+      for (let i = 0; i <= n; i++) {
+        const t = i/n*TAU * 1, a = C(t), b = C(t + h), c = C(t - h);
+        const T = [b[0]-c[0], b[1]-c[1], b[2]-c[2]], A = [b[0]-2*a[0]+c[0], b[1]-2*a[1]+c[1], b[2]-2*a[2]+c[2]];
+        const tl = Math.hypot(T[0],T[1],T[2]) || 1; T[0]/=tl; T[1]/=tl; T[2]/=tl;
+        // B = T x A ; N = B x T
+        let B = [T[1]*A[2]-T[2]*A[1], T[2]*A[0]-T[0]*A[2], T[0]*A[1]-T[1]*A[0]]; const bl = Math.hypot(B[0],B[1],B[2]) || 1; B = [B[0]/bl,B[1]/bl,B[2]/bl];
+        const N = [B[1]*T[2]-B[2]*T[1], B[2]*T[0]-B[0]*T[2], B[0]*T[1]-B[1]*T[0]];
+        cx[i]=a[0]; cy[i]=a[1]; cz[i]=a[2]; nx[i]=N[0]; ny[i]=N[1]; nz[i]=N[2]; bx[i]=B[0]; by[i]=B[1]; bz[i]=B[2];
+      }
+      fr = knotCache[key] = {cx,cy,cz,nx,ny,nz,bx,by,bz};
+      const keys = Object.keys(knotCache); if (keys.length > 12) delete knotCache[keys[0]];
+    }
+    const ns = Math.round(P.strands), sz = P.size * 1.45, tr = P.tube;
+    for (let s = 0; s < ns; s++) {
+      const ph = s/ns*TAU; W.begin();
+      for (let i = 0; i <= n; i++) {
+        const a = ph + P.strandTwist*TAU*i/n, c = Math.cos(a)*tr, d = Math.sin(a)*tr;
+        W.add(sz*(fr.cx[i] + c*fr.nx[i] + d*fr.bx[i]), sz*(fr.cy[i] + c*fr.ny[i] + d*fr.by[i]), sz*(fr.cz[i] + c*fr.nz[i] + d*fr.bz[i]), s/ns);
+      }
+    }
+  }
+};
+
+const attrCache = {};
+SHAPES.attractor = {
+  name: 'Strange attractor',
+  params: [
+    S('type','Attractor',['Lorenz','Aizawa','Thomas'],'Lorenz'),
+    I('points','Points per trail',500,30000,9000,false), I('copies','Trails',1,8,3), F('spread','Start spread',0.0005,0.2,0.0005,0.02,0),
+    F('stepScale','Step size',0.2,3,0.01,1,0), F('size','Size',0.3,2.2,0.01,1.0,0.08),
+    F('rho','Lorenz rho',10,50,0.1,28,0.03), F('aizD','Aizawa d',2,5,0.01,3.5,0.03), F('thomasB','Thomas b',0.1,0.35,0.001,0.208,0.03)
+  ],
+  show: { rho: P => P.type === 'Lorenz', aizD: P => P.type === 'Aizawa', thomasB: P => P.type === 'Thomas' },
+  presets: {
+    'Lorenz butterfly': {},
+    'Aizawa shell': {type:'Aizawa', stepScale:1, copies:3, points:12000, size:1.0},
+    'Thomas tangle': {type:'Thomas', stepScale:1.5, points:20000, copies:3, thomasB:0.1, size:1.0},
+    'Thomas loop': {type:'Thomas', stepScale:2.2, points:28000, copies:1, thomasB:0.18, size:1.0},
+    'Lorenz bundle': {type:'Lorenz', copies:8, spread:0.08, points:6000, rho:32}
+  },
+  gen(P, W) {
+    const type = P.type, n = Math.round(P.points), nc = Math.min(Math.round(P.copies), Math.max(1, Math.floor(W.room() / n)));
+    const par = type === 'Lorenz' ? P.rho : type === 'Aizawa' ? P.aizD : P.thomasB;
+    const key = [type, n, nc, P.spread.toFixed(4), P.stepScale.toFixed(3), par.toFixed(3)].join('|');
+    let tr = attrCache[key];
+    const nowMs = performance.now();
+    if (!tr && attrCache._last && nowMs - attrCache._lastT < 70 && attrCache._lastN === type + n + '|' + nc) { tr = attrCache._last; W.retry = true; }   // throttle re-integration while morphing
+    if (!tr) {
+      let f, dt, x0, ss = 1;
+      if (type === 'Lorenz') { dt = 0.0045; x0 = [1,1,1]; ss = 1/22; f = (x,y,z) => [10*(y-x), x*(par-z)-y, x*y-(8/3)*z]; }
+      else if (type === 'Aizawa') { dt = 0.012; x0 = [0.1,0,0]; ss = 1/1.4; f = (x,y,z) => [(z-0.7)*x - par*y, par*x + (z-0.7)*y, 0.6 + 0.95*z - z*z*z/3 - (x*x+y*y)*(1+0.25*z) + 0.1*z*x*x*x]; }
+      else { dt = 0.05; x0 = [1.1,1.1,-0.01]; ss = 1/3.2; f = (x,y,z) => [Math.sin(y) - par*x, Math.sin(z) - par*y, Math.sin(x) - par*z]; }
+      dt *= P.stepScale;
+      const sub = type === 'Thomas' ? 3 : 2;
+      tr = [];
+      for (let c = 0; c < nc; c++) {
+        const arr = new Float32Array(n*3);
+        let x = x0[0] + c*P.spread*0.7, y = x0[1] + c*P.spread, z = x0[2] - c*P.spread*0.4;
+        const step = () => {
+          const h = dt/sub;
+          for (let s = 0; s < sub; s++) {
+            const k1 = f(x,y,z), k2 = f(x+h/2*k1[0], y+h/2*k1[1], z+h/2*k1[2]), k3 = f(x+h/2*k2[0], y+h/2*k2[1], z+h/2*k2[2]), k4 = f(x+h*k3[0], y+h*k3[1], z+h*k3[2]);
+            x += h/6*(k1[0]+2*k2[0]+2*k3[0]+k4[0]); y += h/6*(k1[1]+2*k2[1]+2*k3[1]+k4[1]); z += h/6*(k1[2]+2*k2[2]+2*k3[2]+k4[2]);
+          }
+        };
+        for (let i = 0; i < 300; i++) step();
+        for (let i = 0; i < n; i++) { step(); arr[i*3] = x; arr[i*3+1] = y; arr[i*3+2] = z; }
+        tr.push(arr);
+      }
+      // centre on bounding-box middle of first trail, fixed scale per attractor type
+      const a = tr[0]; let mn = [1e9,1e9,1e9], mx = [-1e9,-1e9,-1e9];
+      for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) { const v = a[i*3+k]; if (v < mn[k]) mn[k] = v; if (v > mx[k]) mx[k] = v; }
+      const cen = [(mn[0]+mx[0])/2, (mn[1]+mx[1])/2, (mn[2]+mx[2])/2];
+      const ext = Math.max(mx[0]-mn[0], mx[1]-mn[1], mx[2]-mn[2]) || 1, sc = 3.2/ext;
+      for (const arr of tr) for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) arr[i*3+k] = (arr[i*3+k] - cen[k]) * sc;
+      attrCache[key] = tr; attrCache._last = tr; attrCache._lastT = nowMs; attrCache._lastN = type + n + '|' + nc;
+      const keys = Object.keys(attrCache).filter(k => k[0] !== '_'); if (keys.length > 8) delete attrCache[keys[0]];
+    }
+    const sz = P.size * 0.95;
+    for (let c = 0; c < nc; c++) {
+      const a = tr[c]; W.begin();
+      for (let i = 0; i < n; i++) W.add(a[i*3]*sz, a[i*3+2]*sz, a[i*3+1]*sz, (i/n)*0.8 + 0.2*c/Math.max(1,nc-1));
+    }
+  }
+};
+
+SHAPES.hyperboloid = {
+  name: 'Ruled hyperboloid',
+  params: [
+    I('lines','Lines',4,500,120), F('height','Height',0.2,3.5,0.01,1.5), F('radTop','Top radius',0.05,2,0.01,0.85), F('radBot','Bottom radius',0.05,2,0.01,0.85),
+    F('twist','Bottom twist (deg)',-360,360,0.5,110,0.1), F('ellipt','Ellipticity',0.3,1.5,0.01,1,0.08), I('skip','Skip',0,60,0,false),
+    I('rings','Cross rings',0,30,0)
+  ],
+  presets: {
+    'Cooling tower': {},
+    'Open flower': {twist:175, radTop:1.3, radBot:1.3, height:1.1, lines:200, rings:0},
+    'Mesh vase': {twist:60, radTop:0.7, radBot:1.2, height:2, lines:90, rings:14},
+    'Flat twist': {twist:300, height:0.4, radTop:1.4, radBot:1.4, lines:240, ellipt:0.6}
+  },
+  gen(P, W) {
+    const n = Math.round(P.lines), h = P.height/2, tw = P.twist*D2R, sk = Math.round(P.skip);
+    const pt = (i, s) => { const a0 = i/n*TAU, a1 = a0 + tw, r0 = P.radTop, r1 = P.radBot;
+      const x0 = r0*Math.cos(a0), y0 = r0*Math.sin(a0)*P.ellipt, x1 = r1*Math.cos(a1), y1 = r1*Math.sin(a1)*P.ellipt;
+      return [x0 + (x1-x0)*s, h*(1-2*s), y0 + (y1-y0)*s]; };
+    for (let i = 0; i < n; i++) {
+      const a0 = i/n*TAU, a1 = (i + sk)/n*TAU + tw;
+      const x0 = P.radTop*Math.cos(a0), z0 = P.radTop*Math.sin(a0)*P.ellipt, x1 = P.radBot*Math.cos(a1), z1 = P.radBot*Math.sin(a1)*P.ellipt;
+      W.begin(); W.add(x0, h, z0, i/n); W.add(x1, -h, z1, i/n);
+    }
+    const nr = Math.round(P.rings);
+    for (let k = 0; k < nr; k++) {
+      const s = nr > 1 ? k/(nr-1) : 0.5; W.begin();
+      for (let i = 0; i <= n; i++) {
+        const a0 = i/n*TAU, a1 = (i + sk)/n*TAU + tw;
+        const x0 = P.radTop*Math.cos(a0), z0 = P.radTop*Math.sin(a0)*P.ellipt, x1 = P.radBot*Math.cos(a1), z1 = P.radBot*Math.sin(a1)*P.ellipt;
+        W.add(x0 + (x1-x0)*s, h*(1-2*s), z0 + (z1-z0)*s, s);
+      }
+    }
+  }
+};
+
+SHAPES.harmono = {
+  name: 'Harmonograph',
+  params: [
+    F('fx','Pendulum X freq',0.5,8,0.001,2.0,0.06), F('fy','Pendulum Y freq',0.5,8,0.001,3.0,0.06), F('fz','Pendulum Z freq',0.5,8,0.001,2.02,0.06),
+    F('detune','Detune',0,0.12,0.0005,0.012,0.15), F('phase','Phase',0,6.283,0.01,0.6,0.1), F('decay','Decay',0,0.06,0.0005,0.012,0.12),
+    F('duration','Duration',20,400,1,150,0.05), F('zAmt','Depth (z)',0,1.5,0.01,0.8,0.1), I('points','Points',1000,40000,14000,false)
+  ],
+  presets: {
+    'Slow spiral': {},
+    'Tight web': {fx:3, fy:4, fz:3.01, decay:0.006, duration:240, detune:0.02, points:30000},
+    'Rosette': {fx:2, fy:2.003, fz:1, phase:1.57, decay:0.02, duration:120, zAmt:0.3, detune:0.005},
+    'Drifting lace': {fx:5, fy:7, fz:6, decay:0.01, detune:0.04, duration:180, phase:2.2}
+  },
+  gen(P, W) {
+    const n = Math.round(P.points), T = P.duration, dt = T/n, A = 1.25;
+    W.begin();
+    for (let i = 0; i <= n; i++) {
+      const t = i*dt, e = Math.exp(-P.decay*t);
+      const x = A*0.5*(Math.sin(P.fx*t + P.phase) + Math.sin((P.fx + P.detune)*t))*e;
+      const y = A*0.5*(Math.sin(P.fy*t) + Math.sin((P.fy - P.detune)*t + P.phase*0.5))*e;
+      const z = P.zAmt*A*0.5*(Math.sin(P.fz*t + P.phase*0.3) + Math.sin((P.fz + P.detune*1.3)*t))*e;
+      W.add(x, y, z, i/n);
+    }
+  }
+};
+
+SHAPES.lissajous = {
+  name: '3D Lissajous',
+  params: [
+    F('a','Frequency a',0.5,9,0.01,3,0.06), F('b','Frequency b',0.5,9,0.01,2,0.06), F('c','Frequency c',0.5,9,0.01,5,0.06),
+    F('ph1','Phase a',0,6.283,0.01,0,0.1), F('ph2','Phase b',0,6.283,0.01,1.57,0.1), F('ph3','Phase c',0,6.283,0.01,0.6,0.1),
+    I('layers','Layers',1,48,14), F('layerPhase','Layer phase step',0,0.5,0.001,0.1,0.15), F('detune','Layer detune',0,0.06,0.0005,0.004,0.2),
+    I('points','Points per layer',300,6000,1800,false), F('size','Size',0.4,2,0.01,1.0,0.06)
+  ],
+  presets: {
+    'Knotted ribbon': {},
+    'Single loop': {layers:1, a:3, b:4, c:5, ph1:0.3, ph2:1.1, ph3:0, detune:0, points:3000},
+    'Glass cage': {a:2, b:3, c:7, layers:30, layerPhase:0.06, detune:0.003},
+    'Fan': {a:1, b:2, c:3, layers:40, layerPhase:0.14, detune:0, ph2:0}
+  },
+  gen(P, W) {
+    const nl = Math.round(P.layers), n = Math.min(Math.round(P.points), Math.floor(W.room()/Math.max(1,nl))), A = 1.15*P.size;
+    for (let L = 0; L < nl; L++) {
+      const o = P.layerPhase*L, dd = P.detune*L; W.begin();
+      for (let i = 0; i <= n; i++) {
+        const t = i/n*TAU;
+        W.add(A*Math.sin(P.a*t + P.ph1 + o), A*Math.sin((P.b + dd)*t + P.ph2 + o*0.7), A*Math.sin((P.c - dd)*t + P.ph3 + o*0.4), nl > 1 ? L/(nl-1) : 0);
+      }
+    }
+  }
+};
+
+SHAPES.ripples = {
+  name: 'Concentric ripple rings',
+  animated: P => P.waveSpeed !== 0 || P.lobeSpin !== 0,
+  params: [
+    I('rings','Rings',3,120,34), I('points','Points per ring',32,420,200,false), F('r0','Inner radius',0,1,0.005,0.1,0.1), F('spacing','Ring spacing',0.01,0.12,0.0005,0.04,0.1),
+    F('amp','Wave height',0,1,0.005,0.28,0.12), F('waveK','Wave frequency',0,30,0.05,7,0.1), F('waveSpeed','Wave speed',-4,4,0.01,1,0),
+    I('lobes','Lobes',0,12,3), F('lobeAmp','Lobe amount',0,0.5,0.005,0.08,0.15), F('lobeTwist','Lobe twist per ring',0,0.6,0.002,0.06,0.15), F('lobeSpin','Lobe spin',-3,3,0.01,0.3,0), F('ellipt','Ellipticity',0.3,1.2,0.01,1,0.08)
+  ],
+  presets: {
+    'Pond': {},
+    'Still water': {waveSpeed:0, lobeSpin:0, lobes:0, lobeAmp:0, amp:0, rings:50, spacing:0.03},
+    'Petal ripples': {lobes:5, lobeAmp:0.2, lobeTwist:0.12, amp:0.15, rings:44},
+    'Sound bowl': {rings:70, spacing:0.022, waveK:14, amp:0.4, lobes:2, lobeAmp:0.04, waveSpeed:1.6}
+  },
+  gen(P, W, t) {
+    const nr = Math.round(P.rings), pts = Math.min(Math.round(P.points), Math.floor(W.room() / nr));
+    for (let k = 0; k < nr; k++) {
+      const r = P.r0 + k*P.spacing, z = P.amp*Math.sin(P.waveK*r*1.25 - P.waveSpeed*t)*Math.min(1, 0.3 + r); W.begin();
+      for (let i = 0; i <= pts; i++) {
+        const th = i/pts*TAU, rr = r*1.25*(1 + P.lobeAmp*Math.sin(P.lobes*th + P.lobeSpin*t + k*P.lobeTwist));
+        W.add(rr*Math.cos(th), z, rr*Math.sin(th)*P.ellipt, k/(nr-1));
+      }
+    }
+  }
+};
+
+/* ------------------------------------------------------------ global params */
+const GLOBALS = [
+  F('opacity','Line opacity',0.02,1,0.005,0.5,0), F('hue','Hue',0,1,0.001,0.58,0), F('hueSpan','Hue spread along shape',0,1,0.001,0,0),
+  F('hueDrift','Hue drift speed',-0.5,0.5,0.001,0,0), F('saturation','Saturation (0 = white)',0,1,0.001,0,0),
+  F('autoRotate','Auto-rotate speed',-2,2,0.01,0.15,0), F('autoMorph','Auto-morph amount',0,2,0.01,0,0), F('morphSpeed','Auto-morph speed',0.1,4,0.01,1,0),
+  F('glow','Glow strength',0,1,0.01,0.7,0)
+];
+const G = {}; GLOBALS.forEach(p => G[p.key] = p.def);
+G.glowOn = true;
+
+/* ------------------------------------------------------------ state */
+let shapeKey = 'ribbon', P = {}, paused = false, clockT = 0, last = performance.now(), dirty = true;
+const $ = id => document.getElementById(id);
+function defaults(sk) { const o = {}; SHAPES[sk].params.forEach(p => o[p.key] = p.def); return o; }
+const clampStep = (p, v) => { v = Math.min(p.max, Math.max(p.min, v)); if (p.step) { v = Math.round((v - p.min)/p.step)*p.step + p.min; v = +v.toFixed(5); } return Math.min(p.max, Math.max(p.min, v)); };
+
+/* ------------------------------------------------------------ UI */
+const inputs = {};
+function fmt(p, v) { if (p.kind === 'i') return String(Math.round(v)); const dec = p.step < 0.001 ? 4 : p.step < 0.01 ? 3 : p.step < 0.1 ? 2 : 1; return (+v).toFixed(dec); }
+function makeSlider(host, p, obj, reg) {
+  const wrap = document.createElement('div'); wrap.className = 'p';
+  const lab = document.createElement('label'); const nm = document.createElement('span'); nm.textContent = p.label; const vv = document.createElement('span'); vv.className = 'v';
+  lab.append(nm, vv); wrap.appendChild(lab);
+  let el;
+  if (p.kind === 's') {
+    el = document.createElement('select'); p.options.forEach(o => { const op = document.createElement('option'); op.value = o; op.textContent = o; el.appendChild(op); });
+    el.value = obj[p.key]; lab.style.display = 'none'; wrap.insertBefore(Object.assign(document.createElement('div'), {textContent: p.label, style: 'color:#aab2c0'}), el === undefined ? null : null);
+    el.addEventListener('change', () => { obj[p.key] = el.value; dirty = true; buildShapePanel(); });
+  } else {
+    el = document.createElement('input'); el.type = 'range'; el.min = p.min; el.max = p.max; el.step = p.step; el.value = obj[p.key]; vv.textContent = fmt(p, obj[p.key]);
+    el.addEventListener('input', () => { const v = parseFloat(el.value); obj[p.key] = v; vv.textContent = fmt(p, v); dirty = true; });
+  }
+  wrap.appendChild(el); host.appendChild(wrap);
+  reg[p.key] = { el, vv, p, wrap };
+}
+function buildShapePanel() {
+  const host = $('shapeParams'); host.innerHTML = ''; for (const k in inputs.shape || {}) delete inputs.shape[k]; inputs.shape = {};
+  const S0 = SHAPES[shapeKey];
+  S0.params.forEach(p => { if (S0.show && S0.show[p.key] && !S0.show[p.key](P)) return; makeSlider(host, p, P, inputs.shape); });
+}
+function buildGlobalPanel() {
+  const host = $('globalParams'); host.innerHTML = ''; inputs.global = {};
+  GLOBALS.forEach(p => makeSlider(host, p, G, inputs.global));
+}
+function syncSliders() {
+  for (const k in inputs.shape) { const r = inputs.shape[k]; r.el.value = P[k]; if (r.vv) r.vv.textContent = r.p.kind === 's' ? '' : fmt(r.p, P[k]); }
+  for (const k in inputs.global) { const r = inputs.global[k]; r.el.value = G[k]; r.vv.textContent = fmt(r.p, G[k]); }
+  $('glowOn').checked = !!G.glowOn;
+}
+function fillPresets() {
+  const sel = $('preset'); sel.innerHTML = '';
+  const o0 = document.createElement('option'); o0.value = ''; o0.textContent = 'Presets...'; sel.appendChild(o0);
+  Object.keys(SHAPES[shapeKey].presets).forEach(n => { const o = document.createElement('option'); o.value = n; o.textContent = n; sel.appendChild(o); });
+}
+function setShape(key, presetName) {
+  shapeKey = key; $('shape').value = key; P = defaults(key);
+  const pr = SHAPES[key].presets; const name = presetName || Object.keys(pr)[0];
+  if (pr[name]) Object.assign(P, pr[name]);
+  buildShapePanel(); fillPresets(); $('preset').value = presetName || ''; dirty = true;
+}
+function setPreset(name) {
+  const pr = SHAPES[shapeKey].presets[name]; if (!pr) return;
+  P = Object.assign(defaults(shapeKey), pr); buildShapePanel(); dirty = true;
+}
+function randomise() {
+  const S0 = SHAPES[shapeKey]; const d = defaults(shapeKey);
+  S0.params.forEach(p => {
+    if (p.kind === 's') { P[p.key] = p.options[Math.floor(Math.random()*p.options.length)]; return; }
+    if (p.r === false) return;
+    const range = p.max - p.min; let v = d[p.key] + (Math.random() - 0.5) * range * 0.55;
+    if (p.kind === 'i') { v = Math.round(v); } P[p.key] = clampStep(p, v);
+  });
+  if (Math.random() < 0.6) { G.hue = Math.random(); G.saturation = 0.35 + Math.random()*0.6; G.hueSpan = Math.random()*0.5; }
+  buildShapePanel(); syncSliders(); dirty = true;
+}
+function settingsJSON() {
+  const colour = { opacity:G.opacity, hue:G.hue, hueSpan:G.hueSpan, hueDrift:G.hueDrift, saturation:G.saturation, autoRotate:G.autoRotate, autoMorph:G.autoMorph, morphSpeed:G.morphSpeed, glow:G.glowOn ? G.glow : 0, additiveGlow:!!G.glowOn };
+  return JSON.stringify({ shape: shapeKey, shapeName: SHAPES[shapeKey].name, params: P, colour }, null, 2);
+}
+function msg(t, bad) { const m = $('msg'); m.textContent = t; m.style.color = bad ? '#ff8a8a' : '#7fdc9a'; clearTimeout(msg.t); msg.t = setTimeout(() => m.textContent = '', 4000); }
+function copySettings() {
+  const txt = settingsJSON(), ta = $('json'); ta.value = txt; ta.focus(); ta.select();
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch (e) {}
+  if (!ok && navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(txt).then(() => msg('Copied to clipboard.'), () => msg('Clipboard blocked - press Ctrl+C in the box.', true)); }
+  else msg(ok ? 'Copied to clipboard.' : 'Clipboard blocked - press Ctrl+C in the box.', !ok);
+}
+function loadSettings() {
+  try {
+    const o = JSON.parse($('json').value);
+    if (!SHAPES[o.shape]) throw new Error('unknown shape');
+    shapeKey = o.shape; $('shape').value = shapeKey; P = Object.assign(defaults(shapeKey), o.params || {});
+    const c = o.colour || {}; ['opacity','hue','hueSpan','hueDrift','saturation','autoRotate','autoMorph','morphSpeed'].forEach(k => { if (typeof c[k] === 'number') G[k] = c[k]; });
+    if (typeof c.glow === 'number' && c.glow > 0) G.glow = c.glow; if (typeof c.additiveGlow === 'boolean') G.glowOn = c.additiveGlow;
+    buildShapePanel(); fillPresets(); syncSliders(); dirty = true; msg('Settings loaded.');
+  } catch (e) { msg('Could not read JSON: ' + e.message, true); }
+}
+
+/* ------------------------------------------------------------ three.js */
+const stage = $('stage');
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); renderer.setClearColor(0x000000, 1);
+stage.insertBefore(renderer.domElement, stage.firstChild);
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(42, 1, 0.05, 100);
+const group = new THREE.Group(); group.rotation.order = 'YXZ'; scene.add(group);
+const geom = new THREE.BufferGeometry();
+const posAttr = new THREE.BufferAttribute(pos, 3); posAttr.setUsage(THREE.DynamicDrawUsage);
+const colAttr = new THREE.BufferAttribute(col, 3, true); colAttr.setUsage(THREE.DynamicDrawUsage);
+geom.setAttribute('position', posAttr); geom.setAttribute('color', colAttr); geom.setDrawRange(0, 0);
+const mat = new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false });
+const lines = new THREE.LineSegments(geom, mat); lines.frustumCulled = false; group.add(lines);
+
+const glow = $('glow'), gctx = glow.getContext('2d');
+let view = { rx: 0.42, ry: 0.65, dist: 5.2 };
+function resize() {
+  const w = stage.clientWidth, h = stage.clientHeight; renderer.setSize(w, h, false);
+  camera.aspect = w / h; camera.updateProjectionMatrix(); glow.width = Math.max(2, w >> 2); glow.height = Math.max(2, h >> 2);
+}
+window.addEventListener('resize', resize);
+
+/* orbit */
+let drag = null;
+renderer.domElement.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY }; renderer.domElement.setPointerCapture(e.pointerId); });
+renderer.domElement.addEventListener('pointermove', e => { if (!drag) return; view.ry += (e.clientX - drag.x) * 0.006; view.rx = Math.max(-1.55, Math.min(1.55, view.rx + (e.clientY - drag.y) * 0.006)); drag.x = e.clientX; drag.y = e.clientY; });
+renderer.domElement.addEventListener('pointerup', () => drag = null);
+renderer.domElement.addEventListener('wheel', e => { e.preventDefault(); view.dist = Math.max(1.5, Math.min(16, view.dist * Math.exp(e.deltaY * 0.001))); }, { passive: false });
+renderer.domElement.addEventListener('dblclick', () => { view.rx = 0.42; view.ry = 0.65; view.dist = 5.2; spin = 0; });
+let spin = 0;
+
+/* colour LUT */
+const lut = new Uint8Array(256 * 3);
+function hsl2rgb(h, s, l) { h = ((h % 1) + 1) % 1; const a = s * Math.min(l, 1 - l); const f = n => { const k = (n + h * 12) % 12; return l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)); }; return [f(0), f(8), f(4)]; }
+function buildLUT(t) {
+  for (let i = 0; i < 256; i++) {
+    const h = G.hue + G.hueSpan * (i / 255) + G.hueDrift * t, c = hsl2rgb(h, 1, 0.58), s = G.saturation;
+    for (let k = 0; k < 3; k++) lut[i*3+k] = Math.round(255 * (1 + (c[k] - 1) * s));
+  }
+}
+function recolour(t) {
+  buildLUT(t);
+  for (let i = 0; i < nv; i++) { let u = uArr[i]; u = u < 0 ? 0 : u > 1 ? 1 : u; const li = ((u * 255) | 0) * 3, o = i * 3; col[o] = lut[li]; col[o+1] = lut[li+1]; col[o+2] = lut[li+2]; }
+  colAttr.needsUpdate = true;
+}
+
+/* live params with morph */
+const live = {};
+function computeLive(t) {
+  const S0 = SHAPES[shapeKey]; let idx = 0, any = false;
+  S0.params.forEach(p => {
+    let v = P[p.key];
+    if (p.kind === 'f' && p.m && G.autoMorph > 0) {
+      const f = (0.035 + 0.027 * (idx % 5)) * G.morphSpeed;
+      v += Math.sin(TAU * f * t + idx * 1.9) * (p.max - p.min) * p.m * G.autoMorph * 0.5; v = Math.min(p.max, Math.max(p.min, v)); any = true;
+    }
+    live[p.key] = v; idx++;
+  });
+  return any;
+}
+
+let frames = 0, fpsT = performance.now(), fps = 0, morphing = false, lastSig = '';
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  if (!paused) clockT += dt;
+  const t = clockT;
+  morphing = computeLive(t);
+  const S0 = SHAPES[shapeKey];
+  const anim = S0.animated ? S0.animated(live) : false;
+  if (dirty || (!paused && (morphing || anim))) {
+    nv = 0; S0.gen(live, W, t); geom.setDrawRange(0, nv); posAttr.needsUpdate = true; recolour(t); dirty = false; lastSig = 'g'; if (W.retry) { W.retry = false; dirty = true; }
+  } else if (!paused && G.hueDrift !== 0) recolour(t);
+  if (!paused) spin += dt * G.autoRotate;
+  group.rotation.set(view.rx, view.ry + spin, 0);
+  camera.position.set(0, 0, view.dist); camera.lookAt(0, 0, 0);
+  mat.opacity = G.opacity;
+  renderer.render(scene, camera);
+  if (G.glowOn && G.glow > 0) { glow.style.display = ''; glow.style.opacity = G.glow; gctx.drawImage(renderer.domElement, 0, 0, glow.width, glow.height); } else glow.style.display = 'none';
+  frames++; if (now - fpsT > 1000) { fps = frames * 1000 / (now - fpsT); frames = 0; fpsT = now; $('hud').textContent = SHAPES[shapeKey].name + ' - ' + (nv >> 1) + ' segments - ' + fps.toFixed(0) + ' fps'; }
+  window.__frames = (window.__frames || 0) + 1;
+}
+
+function togglePanel() { $('panel').classList.toggle('hidden'); document.body.classList.toggle('nopanel'); resize(); }
+/* ------------------------------------------------------------ wiring */
+Object.keys(SHAPES).forEach(k => { const o = document.createElement('option'); o.value = k; o.textContent = SHAPES[k].name; $('shape').appendChild(o); });
+$('shape').addEventListener('change', e => { setShape(e.target.value); syncSliders(); });
+$('preset').addEventListener('change', e => { if (e.target.value) { setPreset(e.target.value); syncSliders(); } });
+$('rand').addEventListener('click', randomise);
+$('reset').addEventListener('click', () => { setShape(shapeKey); syncSliders(); });
+$('copy').addEventListener('click', copySettings);
+$('load').addEventListener('click', loadSettings);
+$('glowOn').addEventListener('change', e => { G.glowOn = e.target.checked; });
+$('pause').addEventListener('change', e => { paused = e.target.checked; });
+$('toggle').addEventListener('click', togglePanel);
+window.addEventListener('keydown', e => {
+  if (/^(TEXTAREA|INPUT|SELECT)$/.test(e.target.tagName) && e.key !== 'Escape') { if (e.target.type !== 'range' && e.target.tagName !== 'SELECT') return; }
+  if (e.key === ' ') { e.preventDefault(); paused = !paused; $('pause').checked = paused; }
+  else if (e.key === 'r' || e.key === 'R') randomise();
+  else if (e.key === 'h' || e.key === 'H') togglePanel();
+});
+
+buildGlobalPanel(); setShape('ribbon'); syncSliders(); resize();
+window.ShapeLab = { SHAPES, get P() { return P; }, G, get shape() { return shapeKey; }, setShape: (k, p) => { setShape(k, p); syncSliders(); }, setPreset: n => { setPreset(n); syncSliders(); }, randomise, settingsJSON,
+  freeze(t) { paused = true; $('pause').checked = true; clockT = t || 0; dirty = true; }, view, setSpin: v => { spin = v; } };
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
