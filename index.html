@@ -121,6 +121,32 @@
   #pStatus { min-height:1.35em; margin:6px 0 2px; color:var(--label); }
   #pStatus.bad { color:var(--bad); }
 
+  /* ---- stage composer ---- */
+  body.stage #help { display:none; }
+  body.stage #qnote { bottom:84px; }
+  .seg.wrap { flex-wrap:wrap; } .seg.wrap button { flex:1 1 30%; white-space:normal; }
+  .lyr { display:flex; align-items:center; gap:4px; margin:3px 0; padding:2px 3px; border:1px solid transparent; border-radius:5px; }
+  .lyr.sel { border-color:var(--acc); background:var(--ctl-on); }
+  .lyr .sw { flex:0 0 auto; width:13px; height:13px; border-radius:50%; border:1px solid var(--ctl-line); }
+  .lyr .ln { flex:1; min-width:0; text-align:left; background:none; border:0; padding:5px 3px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .lyr.off .ln { opacity:.45; text-decoration:line-through; }
+  .lyr .ib { flex:0 0 auto; min-width:26px; padding:3px 5px; line-height:1; }
+  .lyr .ib:disabled { opacity:.3; cursor:default; }
+  .lyr .ib.danger { min-width:44px; }
+  input[type=color] { display:block; width:100%; height:28px; padding:1px 2px; margin:2px 0; border:1px solid var(--ctl-line); border-radius:3px; background:var(--ctl); cursor:pointer; }
+  .fl { color:var(--label); margin:8px 0 2px; display:flex; justify-content:space-between; }
+  .fl .v { color:var(--acc); font-variant-numeric:tabular-nums; }
+  #stageUI .sub { font-size:10px; letter-spacing:.12em; text-transform:uppercase; color:var(--dim); margin:10px 0 2px; }
+  #tbar { position:absolute; left:50%; bottom:12px; transform:translateX(-50%); z-index:7; display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:6px;
+          max-width:calc(100% - 24px); padding:6px 8px; border:1px solid var(--ctl-line); border-radius:12px; background:var(--panel-a); touch-action:manipulation; }
+  #tbar .tb { min-width:46px; padding:5px 8px; font-weight:600; line-height:1.15; touch-action:manipulation; }
+  #tbar .tb small { display:block; font-weight:400; font-size:9px; letter-spacing:.06em; color:var(--dim); }
+  #tbar .tb.hit, #tbar .tb.on { border-color:var(--acc); background:var(--ctl-on); color:var(--strong); }
+  #tbar .tb.hit small, #tbar .tb.on small { color:var(--acc); }
+  #tbar .tsl { display:flex; align-items:center; gap:5px; color:var(--label); }
+  #tbar .tsl input { width:92px; touch-action:manipulation; }
+  #tbar .tsl .v { color:var(--acc); min-width:2.4em; font-variant-numeric:tabular-nums; }
+
   /* ---- phones: controls become a slide-up drawer, canvas stays full screen ---- */
   @media (max-width:760px), (max-height:520px) and (pointer:coarse) {
     html,body { position:fixed; inset:0; width:100%; }
@@ -167,24 +193,50 @@
     .gal { grid-template-columns:repeat(auto-fill, minmax(140px, 1fr)); gap:12px; }
     .card .nm { font-size:14px; }
     .card .acts button { font-size:14px; padding:10px 4px; }
+    .lyr { gap:6px; margin:5px 0; }
+    .lyr .ln { font-size:15px; padding:10px 4px; }
+    .lyr .ib { min-width:40px; min-height:40px; padding:6px; font-size:16px; }
+    .lyr .ib.danger { min-width:60px; font-size:14px; }
+    input[type=color] { height:44px; }
+    .fl { font-size:13px; margin-top:12px; }
+    #stageUI .sub { font-size:11px; margin-top:14px; }
+    body.stage #qnote { top:calc(150px + env(safe-area-inset-top)); bottom:auto; }
+    #tbar { bottom:auto; top:calc(26px + env(safe-area-inset-top)); width:calc(100% - 16px); max-width:none; gap:6px 8px; padding:6px; }
+    #tbar .tb { flex:1 1 16%; min-width:0; min-height:46px; font-size:16px; padding:4px 0; }
+    #tbar .tb small { font-size:10px; }
+    #tbar .tsl { flex:1 1 42%; font-size:12px; }
+    #tbar .tsl input { width:100%; min-width:0; height:30px; }
   }
   @media (max-height:520px) and (pointer:coarse) { #panel, #panel.hidden { height:80vh; height:80dvh; } }
 </style>
 </head>
 <body>
-<div id="stage"><canvas id="glow"></canvas></div>
+<div id="stage"><canvas id="glow"></canvas>
+  <div id="tbar" role="toolbar" aria-label="Live triggers" hidden>
+    <button type="button" class="tb" data-k="kick" aria-label="Kick (K)">K<small>KICK</small></button>
+    <button type="button" class="tb" data-k="snare" aria-label="Snare (S)">S<small>SNARE</small></button>
+    <button type="button" class="tb" data-k="hat" aria-label="Hat (H)">H<small>HAT</small></button>
+    <button type="button" class="tb" data-k="pulse" aria-label="Pulse (P)">P<small>PULSE</small></button>
+    <button type="button" class="tb" id="tGroove" aria-pressed="false" aria-label="Groove (Space)">&#9654;<small>GROOVE</small></button>
+    <label class="tsl"><span>BPM</span><input type="range" id="tBpm" min="60" max="200" step="1" aria-label="Tempo in BPM"><span class="v" id="tBpmV"></span></label>
+    <label class="tsl"><span>Vel</span><input type="range" id="tVel" min="0.05" max="1" step="0.01" aria-label="Velocity"><span class="v" id="tVelV"></span></label>
+  </div>
+</div>
 <div id="panel">
   <div id="grab"><span>Controls</span><button id="close" type="button">Close</button></div>
   <h1>ShapeLab</h1>
   <select id="shape"></select>
-  <div class="row"><select id="preset"></select></div>
+  <div class="row" id="presetRow"><select id="preset"></select></div>
   <div class="row"><button id="rand">Randomise</button><button id="reset">Reset shape</button></div>
   <div class="row"><button id="share" type="button">Share</button><button id="poster" type="button">Poster</button></div>
   <div class="row"><button id="save" type="button">Save</button><button id="saved" type="button">My presets</button></div>
   <div id="shapeParams"></div>
+  <div id="stageUI" hidden></div>
 
+  <div id="globalSec">
   <h2>Colour &amp; line</h2>
   <div id="globalParams"></div>
+  </div>
   <label class="chk"><input type="checkbox" id="glowOn"> Additive glow</label>
   <label class="chk"><input type="checkbox" id="pause"> Pause (Space)</label>
 
@@ -644,6 +696,8 @@ function makeSlider(host, p, obj, reg) {
 }
 function buildShapePanel() {
   const host = $('shapeParams'); host.innerHTML = ''; for (const k in inputs.shape || {}) delete inputs.shape[k]; inputs.shape = {};
+  updateMode();
+  if (shapeKey === 'stage') { buildStagePanel(); return; }
   const S0 = SHAPES[shapeKey];
   S0.params.forEach(p => { if (S0.show && S0.show[p.key] && !S0.show[p.key](P)) return; makeSlider(host, p, P, inputs.shape); });
 }
@@ -663,6 +717,7 @@ function fillPresets() {
 }
 function setShape(key, presetName) {
   shapeKey = key; $('shape').value = key; P = defaults(key);
+  if (key === 'stage' && !stageInited) loadTemplate('Geometry Stage', true);   // first visit: start from a working stage
   const pr = SHAPES[key].presets; const name = presetName || Object.keys(pr)[0];
   if (pr[name]) Object.assign(P, pr[name]);
   buildShapePanel(); fillPresets(); $('preset').value = presetName || ''; dirty = true;
@@ -672,6 +727,7 @@ function setPreset(name) {
   P = Object.assign(defaults(shapeKey), pr); buildShapePanel(); dirty = true;
 }
 function randomise() {
+  if (shapeKey === 'stage') { stageRandomColours(); return; }
   const S0 = SHAPES[shapeKey]; const d = defaults(shapeKey);
   S0.params.forEach(p => {
     if (p.kind === 's') { P[p.key] = p.options[Math.floor(Math.random()*p.options.length)]; return; }
@@ -684,7 +740,9 @@ function randomise() {
 }
 function settingsJSON() {
   const colour = { opacity:G.opacity, hue:G.hue, hueSpan:G.hueSpan, hueDrift:G.hueDrift, saturation:G.saturation, autoRotate:G.autoRotate, autoMorph:G.autoMorph, morphSpeed:G.morphSpeed, glow:G.glowOn ? G.glow : 0, additiveGlow:!!G.glowOn };
-  return JSON.stringify({ shape: shapeKey, shapeName: SHAPES[shapeKey].name, params: P, colour }, null, 2);
+  const o = { shape: shapeKey, shapeName: SHAPES[shapeKey].name, params: P, colour };
+  if (shapeKey === 'stage') o.stage = stageCompact();
+  return JSON.stringify(o, null, 2);
 }
 function msg(t, bad) { const m = $('msg'); m.textContent = t; m.style.color = bad ? 'var(--bad)' : 'var(--ok)'; clearTimeout(msg.t); msg.t = setTimeout(() => m.textContent = '', 4000); }
 function copySettings() {
@@ -697,7 +755,8 @@ function copySettings() {
 function loadSettings() {
   try {
     const o = JSON.parse($('json').value);
-    if (!SHAPES[o.shape]) throw new Error('unknown shape');
+    if (!own(SHAPES, o.shape)) throw new Error('unknown shape');
+    if (o.shape === 'stage') { const cs = cleanStage(o.stage || {}); if (!cs) throw new Error('unreadable stage'); setStage(cs.stage); }
     shapeKey = o.shape; $('shape').value = shapeKey; P = Object.assign(defaults(shapeKey), o.params || {});
     const c = o.colour || {}; ['opacity','hue','hueSpan','hueDrift','saturation','autoRotate','autoMorph','morphSpeed'].forEach(k => { if (typeof c[k] === 'number') G[k] = c[k]; });
     if (typeof c.glow === 'number' && c.glow > 0) G.glow = c.glow; if (typeof c.additiveGlow === 'boolean') G.glowOn = c.additiveGlow;
@@ -759,9 +818,15 @@ function applyTheme() {
   renderer.setClearColor(T.bg, 1);
   if (theme === 'light') { mat.blending = THREE.CustomBlending; mat.blendEquation = THREE.ReverseSubtractEquation; mat.blendSrc = THREE.SrcAlphaFactor; mat.blendDst = THREE.OneFactor; }
   else mat.blending = THREE.AdditiveBlending;
+  keepAlpha(mat, theme === 'light' && shapeKey === 'stage');
   mat.needsUpdate = true;
   document.querySelectorAll('#theme button').forEach(b => b.classList.toggle('on', b.dataset.t === themeMode));
   dirty = true;   // recolour with the new palette
+}
+/* Light-theme subtraction also runs on the alpha channel by default, so full-strength ink drives the canvas alpha to 0
+   and the page shows through (lines turn pale). Stage layers draw at full strength, so for them alpha is left alone. */
+function keepAlpha(m, on) {
+  m.blendEquationAlpha = on ? THREE.AddEquation : null; m.blendSrcAlpha = on ? THREE.ZeroFactor : null; m.blendDstAlpha = on ? THREE.OneFactor : null;
 }
 function setTheme(m) { themeMode = m; store.set(TKEY, m); applyTheme(); }
 const onSystemTheme = () => { if (themeMode === 'system') applyTheme(); };
@@ -771,7 +836,7 @@ if (mqLight.addEventListener) mqLight.addEventListener('change', onSystemTheme);
 let spin = 0;
 const cv = renderer.domElement, ptrs = new Map();
 let pinch = null, press = null, lastTap = { t: 0, x: 0, y: 0 };
-const resetView = () => { view.rx = 0.42; view.ry = 0.65; view.dist = 5.2; spin = 0; };
+const resetView = () => { const st = shapeKey === 'stage'; view.rx = st ? 0 : 0.42; view.ry = st ? 0 : 0.65; view.dist = 5.2; spin = 0; };   // the stage is flat: front-on
 const clampDist = d => Math.max(1.5, Math.min(16, d));
 const ptrDist = () => { const v = [...ptrs.values()]; return Math.hypot(v[0].x - v[1].x, v[0].y - v[1].y) || 1; };
 cv.addEventListener('pointerdown', e => {
@@ -819,6 +884,7 @@ function buildLUT(t, th, out, g) {   // th / out / g default to the live theme, 
   }
 }
 function recolour(t) {
+  if (shapeKey === 'stage') { stageRecolour(); return; }
   buildLUT(t);
   for (let i = 0; i < nv; i++) { let u = uArr[i]; u = u < 0 ? 0 : u > 1 ? 1 : u; const li = ((u * 255) | 0) * 3, o = i * 3; col[o] = lut[li]; col[o+1] = lut[li+1]; col[o+2] = lut[li+2]; }
   colAttr.needsUpdate = true;
@@ -853,15 +919,16 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   if (!paused) clockT += dt;
-  const t = clockT;
+  const t = clockT, isStage = shapeKey === 'stage';
+  if (isStage && !paused) stageTick(t);
   morphing = computeLive(t);
   const S0 = SHAPES[shapeKey];
   const anim = S0.animated ? S0.animated(live) : false;
   if (dirty || (!paused && (morphing || anim) && (quality === 'full' || (fcount & 1) === 0))) {
     nv = 0; S0.gen(live, W, t); geom.setDrawRange(0, nv); posAttr.needsUpdate = true; recolour(t); dirty = false; lastSig = 'g'; if (W.retry) { W.retry = false; dirty = true; }
   } else if (!paused && G.hueDrift !== 0) recolour(t);
-  if (!paused) spin += dt * G.autoRotate;
-  group.rotation.set(view.rx, view.ry + spin, 0);
+  if (!paused && !isStage) spin += dt * G.autoRotate;
+  group.rotation.set(view.rx, view.ry + (isStage ? 0 : spin), 0);
   // portrait screens: pull the camera back so the whole shape fits the narrow side (landscape is unchanged)
   const fit = camera.aspect < 1 ? 1 / camera.aspect : 1, drawerOpen = mqMobile.matches && $('panel').classList.contains('open') ? 1 : 0;
   dAmt += (drawerOpen - dAmt) * Math.min(1, dt * 9); if (Math.abs(drawerOpen - dAmt) < 0.003) dAmt = drawerOpen;
@@ -872,7 +939,7 @@ function frame(now) {
     camera.setViewOffset(w, h, 0, dAmt * drawerH / 2, w, h);
   } else if (camera.view && camera.view.enabled) camera.clearViewOffset();
   camera.position.set(0, 0, view.dist * fit * mult); camera.lookAt(0, 0, 0);
-  mat.opacity = G.opacity;
+  mat.opacity = isStage ? 1 : G.opacity;   // stage layers carry their own opacity in the vertex colours
   renderer.render(scene, camera);
   if (G.glowOn && G.glow > 0) { glow.style.display = ''; glow.style.opacity = G.glow; if (quality === 'full' || (fcount & 1) === 0) gctx.drawImage(renderer.domElement, 0, 0, glow.width, glow.height); } else glow.style.display = 'none';
   frames++; fcount++; if (now - fpsT > 1000) { const span = now - fpsT; fps = frames * 1000 / span; frames = 0; fpsT = now; watchPerf(fps, span, now); $('hud').textContent = SHAPES[shapeKey].name + ' - ' + (nv >> 1) + ' segments - ' + fps.toFixed(0) + ' fps'; }
@@ -895,10 +962,12 @@ const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 const num = v => String(+(+v).toPrecision(6));   // compact, and exact enough to restore any slider value
 function snapshot() {
   const g = {}; GLOBALS.forEach(p => g[p.key] = G[p.key]); g.glowOn = G.glowOn ? 1 : 0;
-  return { s: shapeKey, p: Object.assign({}, P), g };
+  // A stage keeps its layers in one compact string, p.st: the same text its share link carries.
+  return { s: shapeKey, p: shapeKey === 'stage' ? { st: stageToken() } : Object.assign({}, P), g };
 }
 function encodeLink() {
   const q = ['v=' + LINK_V, 's=' + shapeKey];
+  if (shapeKey === 'stage') q.push('st=' + stageToken());
   SHAPES[shapeKey].params.forEach(p => {
     const v = P[p.key];
     if (p.kind === 's') { if (v !== p.def) q.push(p.key + '=' + encodeURIComponent(v)); }
@@ -923,12 +992,19 @@ function cleanValue(p, v) {   // a valid value for param p, or undefined if v is
 }
 function readState(o) {   // -> {shape, P, G, bad} with every value valid (defaults where needed), or null if unusable
   if (!o || typeof o !== 'object' || typeof o.s !== 'string' || !own(SHAPES, o.s)) return null;
-  const src = o.p && typeof o.p === 'object' ? o.p : {}, gsrc = o.g && typeof o.g === 'object' ? o.g : {};
-  const outP = {}, outG = {}; let bad = 0;
+  let src = o.p && typeof o.p === 'object' ? o.p : {}; const gsrc = o.g && typeof o.g === 'object' ? o.g : {};
+  const outP = {}, outG = {}; let bad = 0, stageSt = null;
   const take = (p, from, to) => {
     if (!own(from, p.key)) { to[p.key] = p.def; return; }
     const v = cleanValue(p, from[p.key]); if (v === undefined) { bad++; to[p.key] = p.def; } else to[p.key] = v;
   };
+  if (o.s === 'stage') {   // the layers, from p.st (missing = a blank stage); an unreadable one makes the whole state unusable
+    const cs = own(src, 'st') ? cleanStage(src.st) : cleanStage({});
+    if (!cs) return null;
+    stageSt = cs.stage; bad += cs.bad;
+    for (const k in src) if (k !== 'st') bad++;
+    src = {};
+  }
   SHAPES[o.s].params.forEach(p => take(p, src, outP));
   GLOBALS.forEach(p => take(p, gsrc, outG));
   outG.glowOn = true;
@@ -936,9 +1012,10 @@ function readState(o) {   // -> {shape, P, G, bad} with every value valid (defau
   const known = new Set(SHAPES[o.s].params.map(p => p.key)), knownG = new Set(GLOBALS.map(p => p.key).concat('glowOn'));
   for (const k in src) if (!known.has(k)) bad++;      // e.g. a setting from a newer version
   for (const k in gsrc) if (!knownG.has(k)) bad++;
-  return { shape: o.s, P: outP, G: outG, bad };
+  return { shape: o.s, P: outP, G: outG, bad, stage: stageSt };
 }
 function applyState(st) {
+  if (st.stage) setStage(st.stage);
   shapeKey = st.shape; $('shape').value = shapeKey; P = st.P; Object.assign(G, st.G);
   buildShapePanel(); fillPresets(); syncSliders(); dirty = true;
 }
@@ -998,7 +1075,7 @@ function savePresets(items) {
   showNote('Not enough storage on this device. Delete some presets and try again.', 6000); return false;
 }
 function suggestName(items) {
-  const base = SHAPES[shapeKey].name.split(' / ')[0], names = new Set(items.map(i => i.name));
+  const base = shapeKey === 'stage' ? 'Stage' : SHAPES[shapeKey].name.split(' / ')[0], names = new Set(items.map(i => i.name));
   let n = 1; while (names.has(base + ' ' + n)) n++;
   return base + ' ' + n;
 }
@@ -1120,9 +1197,10 @@ const posterDims = o => o.size === 'custom' ? [o.w, o.h] : POSTER_SIZES[o.size];
 const posterTheme = o => o.theme === 'current' ? theme : o.theme;
 
 function posterSnapshot() {   // everything the poster needs, copied now: the animation keeps running while tiles render
-  const n = nv - (nv & 1);
-  return { pos: pos.slice(0, n * 3), u: uArr.slice(0, n), t: clockT, rx: view.rx, ry: view.ry + spin, dist: view.dist, G: Object.assign({}, G),
-    key: shapeKey, name: SHAPES[shapeKey].name, P: Object.assign({}, P), preset: presetNameOf(shapeKey, P), link: encodeLink(), sw: renderer.domElement.width, sh: renderer.domElement.height, pr: renderer.getPixelRatio() };
+  const n = nv - (nv & 1), stg = shapeKey === 'stage', Pv = stg ? stageClone() : Object.assign({}, P);
+  return { pos: pos.slice(0, n * 3), u: uArr.slice(0, n), t: clockT, rx: view.rx, ry: view.ry + (stg ? 0 : spin), dist: view.dist, G: Object.assign({}, G),
+    key: shapeKey, name: SHAPES[shapeKey].name, P: Pv, preset: presetNameOf(shapeKey, Pv), link: encodeLink(), sw: renderer.domElement.width, sh: renderer.domElement.height, pr: renderer.getPixelRatio(),
+    op: stg ? 1 : G.opacity, ink: stg ? stageInkSnapshot(n) : null };
 }
 function tanBounds(snap, d) {   // the shape's bounding box in tangent units (x / depth), camera at distance d
   const e = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(snap.rx, snap.ry, 0, 'YXZ')).elements, p = snap.pos;
@@ -1152,14 +1230,15 @@ function posterFrame(snap, W, H, frame, margin, R) {   // R: the part of the pos
 }
 function posterGeometry(snap, th) {   // 4 vertices per segment, pushed apart in the vertex shader
   const L = new Uint8Array(768); buildLUT(snap.t, th, L, snap.G);
-  const p = snap.pos, u = snap.u, ns = u.length >> 1, SIDE = [1, -1, -1, 1];
+  const p = snap.pos, u = snap.u, ns = u.length >> 1, SIDE = [1, -1, -1, 1], ink = snap.ink, ic = ink && ink.cols[th];
   const P3 = new Float32Array(ns * 12), O3 = new Float32Array(ns * 12), S = new Float32Array(ns * 4), C = new Uint8Array(ns * 12), I = new Uint32Array(ns * 6);
   for (let s = 0; s < ns; s++) {
     for (let j = 0; j < 4; j++) {
       const v = s * 4 + j, o = v * 3, me = j < 2 ? 2 * s : 2 * s + 1, ot = j < 2 ? 2 * s + 1 : 2 * s;
       P3[o] = p[me*3]; P3[o+1] = p[me*3+1]; P3[o+2] = p[me*3+2]; O3[o] = p[ot*3]; O3[o+1] = p[ot*3+1]; O3[o+2] = p[ot*3+2];
       S[v] = SIDE[j];
-      const uu = u[me], li = (((uu < 0 ? 0 : uu > 1 ? 1 : uu) * 255) | 0) * 3; C[o] = L[li]; C[o+1] = L[li+1]; C[o+2] = L[li+2];
+      if (ic) { const c = ic[ink.l[me]], a = Math.min(1, Math.max(0, ink.a[me])); C[o] = Math.round(c[0] * a); C[o+1] = Math.round(c[1] * a); C[o+2] = Math.round(c[2] * a); }   // stage: per-layer colour
+      else { const uu = u[me], li = (((uu < 0 ? 0 : uu > 1 ? 1 : uu) * 255) | 0) * 3; C[o] = L[li]; C[o+1] = L[li+1]; C[o+2] = L[li+2]; }
     }
     const i = s * 6, v0 = s * 4; I[i] = v0; I[i+1] = v0 + 1; I[i+2] = v0 + 2; I[i+3] = v0 + 1; I[i+4] = v0 + 3; I[i+5] = v0 + 2;
   }
@@ -1168,7 +1247,7 @@ function posterGeometry(snap, th) {   // 4 vertices per segment, pushed apart in
   g.setAttribute('side', new THREE.BufferAttribute(S, 1)); g.setAttribute('ink', new THREE.BufferAttribute(C, 3, true)); g.setIndex(new THREE.BufferAttribute(I, 1));
   return g;
 }
-function posterMaterial(th) {
+function posterMaterial(th, stage) {
   const m = new THREE.ShaderMaterial({
     uniforms: { res: { value: new THREE.Vector2(1, 1) }, width: { value: 1 }, opacity: { value: 0.5 } },
     vertexShader: [
@@ -1183,7 +1262,7 @@ function posterMaterial(th) {
     fragmentShader: 'uniform float opacity; varying vec3 vInk;\nvoid main() { gl_FragColor = vec4(vInk, opacity);\n#include <colorspace_fragment>\n}',
     transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide
   });
-  if (th === 'light') { m.blending = THREE.CustomBlending; m.blendEquation = THREE.ReverseSubtractEquation; m.blendSrc = THREE.SrcAlphaFactor; m.blendDst = THREE.OneFactor; }
+  if (th === 'light') { m.blending = THREE.CustomBlending; m.blendEquation = THREE.ReverseSubtractEquation; m.blendSrc = THREE.SrcAlphaFactor; m.blendDst = THREE.OneFactor; keepAlpha(m, !!stage); }
   else m.blending = THREE.AdditiveBlending;
   return m;
 }
@@ -1401,6 +1480,7 @@ const TECH = {
   }
 };
 function presetNameOf(sk, Pv) {   // the preset these values match, or ''
+  if (sk === 'stage') return (Pv && Pv.tpl) || '';
   const S0 = SHAPES[sk], d = defaults(sk);
   for (const name in S0.presets) {
     const o = Object.assign({}, d, S0.presets[name]);
@@ -1612,9 +1692,9 @@ async function renderPoster(snap, W, H, o, job, tick, lab) {   // -> a W x H can
     const T = Math.max(256, Math.min(posterTest.tile, lim)), tw = Math.min(T, W), th2 = Math.min(T, H), cols = Math.ceil(W / tw), rows = Math.ceil(H / th2);
     const steps = cols * rows + (o.bg === 'transparent' ? 2 : 1); let done = 0;
     r.setSize(tw, th2, false); r.setClearColor(clear, 1);
-    geo = posterGeometry(snap, th); mtl = posterMaterial(th); ptrace('geometry');
+    geo = posterGeometry(snap, th); mtl = posterMaterial(th, !!snap.ink); ptrace('geometry');
     mtl.uniforms.res.value.set(tw, th2); mtl.uniforms.width.value = Math.max(1, F.scale);
-    mtl.uniforms.opacity.value = snap.G.opacity * Math.min(1, F.scale);   // thinner than 1 px: keep 1 px, fade instead
+    mtl.uniforms.opacity.value = (snap.op !== undefined ? snap.op : snap.G.opacity) * Math.min(1, F.scale);   // thinner than 1 px: keep 1 px, fade instead
     const glowing = snap.G.glowOn && snap.G.glow > 0, gf = glowFactor(F.glowPx);
     small = glowing ? mkCanvas(Math.max(2, Math.round(W * gf)), Math.max(2, Math.round(H * gf))) : null;
     const sctx = small && small.getContext('2d');
@@ -1821,12 +1901,554 @@ async function loadPoster(file) {
   applyState(st); msg(st.bad ? 'Loaded from poster. Some settings were invalid and were reset to defaults.' : 'Loaded from poster.', !!st.bad);
 }
 
+/* ------------------------------------------------------------ Stage Composer (TD)
+   Up to STAGE_MAX layers of plain primitives, drawn flat in the XY plane and seen front-on. Each layer has a trigger
+   (Kick / Snare / Hat / Pulse from the trigger bar or the groove, Periodic on its own interval, or Static) and a motion.
+   Every envelope is a closed-form function of the time since each hit, summed over recent hits, so it is frame-rate
+   independent and maps one-to-one onto CHOPs in TouchDesigner; Copy TD Spec writes the formulas out with the values.
+   STG is the stage (saved via stageCompact / cleanStage); RT holds each layer's recent hits and is never saved.
+   Colour: each vertex carries its layer index and an alpha (opacity x envelope); stageRecolour() turns those into
+   additive light (dark theme) or subtractive ink (light theme), so mat.opacity stays 1 in stage mode. */
+const STAGE_MAX = 8, WOFF = 0.0045;   // WOFF: gap between the parallel 1 px strokes that build a heavier line (about 1 px on screen)
+const STYPES = {
+  spring:  { name: 'Line Spring',    d: { trigger: 'kick',   motion: 'spring',  size: 1,   weight: 2 } },
+  ellipse: { name: 'Ellipse / Ring', d: { trigger: 'snare',  motion: 'pulse',   size: 0.9, aspect: 1.6 } },
+  echo:    { name: 'Echo Arcs',      d: { trigger: 'snare',  motion: 'echo',    size: 0.9, aspect: 1.6, weight: 2 } },
+  sphere:  { name: 'Sphere',         d: { trigger: 'kick',   motion: 'breathe', size: 0.6, rotSpeed: 0.06 } },
+  pline:   { name: 'Pulsing Line',   d: { trigger: 'hat',    motion: 'pulse',   size: 0.6, pulseAmt: 0.5, pulseDecay: 0.18, weight: 2 } },
+  dot:     { name: 'Dot / Point',    d: { trigger: 'kick',   motion: 'pulse',   size: 0.5, pulseAmt: 0.8 } },
+  poly:    { name: 'Polygon Ring',   d: { trigger: 'snare',  motion: 'breathe', size: 0.8, sides: 6, rotSpeed: 0.03 } },
+  centre:  { name: 'Centre Stage',   d: { trigger: 'static', motion: 'fade',    size: 1.5, opacity: 0.4 } }
+};
+const TRIGS = ['kick', 'snare', 'hat', 'pulse', 'periodic', 'static'];
+const TRIG_NAMES = { kick: 'Kick', snare: 'Snare', hat: 'Hat', pulse: 'Pulse', periodic: 'Periodic', static: 'Static' };
+const STAGE_KEYS = { k: 'kick', s: 'snare', h: 'hat', p: 'pulse' };
+const MOTIONS = ['spring', 'pulse', 'echo', 'breathe', 'fade'];
+const MOTION_NAMES = { spring: 'Spring Bounce', pulse: 'Scale Pulse', echo: 'Echo Arcs', breathe: 'Breathe / Rotate', fade: 'Periodic Fade' };
+const MOTION_KEYS = { spring: ['springLen', 'springDamp', 'springFreq'], pulse: ['pulseAmt', 'pulseDecay'], echo: ['echoCount', 'echoSpeed', 'echoDecay', 'echoArc'],
+  breathe: ['brAmt', 'brRate', 'rotSpeed'], fade: ['fadeInt', 'fadeHold', 'fadeTime'] };
+const MOTION_HINT = {
+  spring: 'An under-damped spring kicked by each hit: lower damping means more overshoot. Line Spring: half-length = size × length × |x|. Other shapes: scale = 1 + 0.25 × length × x.',
+  pulse: 'Each hit jumps the scale up by amount × velocity, then it decays exponentially.',
+  echo: 'Each hit sends arcs travelling round the ellipse, fading as they go. Echo Arcs can trace another layer.',
+  breathe: 'Continuous sine breathing and rotation. Hits add a short extra swell.',
+  fade: 'Fades in, holds, fades out, once per interval. A hit restarts the cycle.'
+};
+const LAYOUTS = ['concentric', 'row', 'stack', 'free'];
+const LAYOUT_NAMES = { concentric: 'Concentric', row: 'Horizontal Row', stack: 'Vertical Stack', free: 'Free (X/Y)' };
+const LAYOUT_SHORT = { concentric: 'Concentric', row: 'Row', stack: 'Stack', free: 'Free' };
+const LSPEC = [
+  F('opacity', 'Opacity', 0, 1, 0.01, 0.9), I('weight', 'Line weight', 1, 6, 1), F('size', 'Size', 0.05, 2.5, 0.01, 1), F('aspect', 'Aspect (width : height)', 0.2, 4, 0.01, 1),
+  F('x', 'X', -4, 4, 0.01, 0), F('y', 'Y', -2.5, 2.5, 0.01, 0), I('sides', 'Sides', 3, 12, 6), S('fill', 'Fill', ['wire', 'solid'], 'wire'),
+  S('trigger', 'Trigger', TRIGS, 'kick'), F('period', 'Interval (s)', 0.1, 16, 0.05, 2), S('motion', 'Motion', MOTIONS, 'pulse'),
+  F('springLen', 'Length', 0.1, 3, 0.01, 1.5), F('springDamp', 'Damping ζ (lower = more bounce)', 0.03, 0.9, 0.01, 0.18), F('springFreq', 'Frequency (Hz)', 0.5, 8, 0.05, 2.2),
+  F('pulseAmt', 'Amount', 0, 1.5, 0.01, 0.3), F('pulseDecay', 'Decay (s)', 0.03, 2, 0.01, 0.35),
+  I('echoCount', 'Count', 1, 8, 3), F('echoSpeed', 'Speed (rev/s)', -2, 2, 0.01, 0.5), F('echoDecay', 'Decay (s)', 0.1, 3, 0.01, 0.7), F('echoArc', 'Arc length (°)', 5, 120, 1, 28),
+  F('brAmt', 'Breathe amount', 0, 0.6, 0.01, 0.08), F('brRate', 'Breathe rate (Hz)', 0.02, 2, 0.01, 0.25), F('rotSpeed', 'Rotate (rev/s)', -1, 1, 0.005, 0.05),
+  F('fadeInt', 'Interval (s)', 1, 30, 0.1, 8), F('fadeHold', 'Hold (s)', 0, 20, 0.1, 3), F('fadeTime', 'Fade (s)', 0.05, 10, 0.05, 1.5)
+];
+const LS = {}; LSPEC.forEach(p => LS[p.key] = p);
+const STAGE_SPEC = { spacing: F('spacing', 'Spacing', 0.3, 3, 0.01, 1.4), bpm: I('bpm', 'BPM', 60, 200, 120), vel: F('vel', 'Velocity', 0.05, 1, 0.01, 0.8) };
+const ASPECT_TYPES = ['ellipse', 'echo', 'sphere', 'poly', 'centre'];
+const PALETTE = ['#ffffff', '#9fd4ff', '#ff6b8b', '#ffd166', '#4cc9f0', '#b388ff', '#7fdc9a', '#ff9f68'];
+const ID_RE = /^[A-Za-z0-9]{1,12}$/, HEX_RE = /^#[0-9a-fA-F]{6}$/;
+
+let layerSeq = 0;
+const newId = () => (Date.now() % 1679616).toString(36) + (layerSeq++ % 1296).toString(36) + Math.random().toString(36).slice(2, 4);
+function layerDefaults(type) { const o = {}; LSPEC.forEach(p => o[p.key] = p.def); return Object.assign(o, STYPES[type].d); }
+function newLayer(type, over) { return Object.assign({ id: newId(), type, hidden: false, color: '#ffffff', match: '' }, layerDefaults(type), over || {}); }
+
+const STG = { layout: 'concentric', spacing: 1.4, bpm: 120, vel: 0.8, tpl: '', layers: [], sel: '', groove: false };
+const RT = new Map();
+let stageInited = false, addOpen = false;
+
+const TEMPLATES = {
+  'Geometry Stage': () => {
+    const e = newLayer('ellipse', { color: '#9fd4ff', size: 1.0, aspect: 1.8, opacity: 0.85, pulseAmt: 0.16, pulseDecay: 0.3 });
+    return { layout: 'concentric', layers: [newLayer('spring', { color: '#ffffff', opacity: 1, springLen: 1.5 }), e,
+      newLayer('echo', { color: '#9fd4ff', match: e.id, size: 1.0, aspect: 1.8, echoCount: 3, echoSpeed: 0.45, echoDecay: 0.8 })] };
+  },
+  '3-Shape Row': () => ({ layout: 'row', spacing: 1.45, layers: [
+    newLayer('sphere', { color: '#ff6b8b', size: 0.5, trigger: 'kick', motion: 'breathe', brAmt: 0.1, brRate: 0.2, rotSpeed: 0.08 }),
+    newLayer('pline', { color: '#ffd166', size: 0.55, trigger: 'hat', motion: 'pulse' }),
+    newLayer('ellipse', { color: '#4cc9f0', size: 0.5, aspect: 1.3, trigger: 'snare', motion: 'spring', springLen: 1.2, springDamp: 0.22, springFreq: 2.5 }),
+    newLayer('centre', { color: '#ffffff', size: 1.9, opacity: 0.3, trigger: 'static', motion: 'fade', fadeInt: 8, fadeHold: 2.5, fadeTime: 1.5 })] }),
+  'Blank Stage': () => ({ layout: 'concentric', layers: [] })
+};
+function setStage(s) {   // s: a cleaned stage (cleanStage) or a template
+  STG.layout = s.layout; STG.spacing = s.spacing; STG.vel = s.vel; STG.tpl = s.tpl || ''; STG.layers = s.layers;
+  if (s.bpm !== STG.bpm) setBpm(s.bpm);
+  STG.sel = s.layers.length ? s.layers[0].id : ''; RT.clear(); stageInited = true; addOpen = false; dirty = true; syncTbar();
+}
+function loadTemplate(name, quiet) {
+  if (!own(TEMPLATES, name)) name = 'Blank Stage';
+  const t = TEMPLATES[name]();
+  setStage({ layout: t.layout, spacing: t.spacing || 1.4, bpm: STG.bpm, vel: STG.vel, tpl: name, layers: t.layers });
+  if (!quiet) { buildShapePanel(); showNote('Loaded "' + name + '"', 1800); }
+}
+const stageClone = () => ({ layout: STG.layout, spacing: STG.spacing, bpm: STG.bpm, vel: STG.vel, tpl: STG.tpl, layers: STG.layers.map(L => Object.assign({}, L)) });
+
+/* save format: { v, lo, sp, bpm, vel, tpl, ly: [{ t: type, id, c: colour, h: hidden, m: matched id, ...values that differ from the type's defaults }] } */
+const STAGE_V = 1;
+function stageCompact() {
+  const ly = STG.layers.map(L => {
+    const d = layerDefaults(L.type), o = { t: L.type, id: L.id };
+    if (L.color !== '#ffffff') o.c = L.color; if (L.hidden) o.h = 1; if (L.match) o.m = L.match;
+    LSPEC.forEach(p => { const v = L[p.key]; if (p.kind === 's') { if (v !== d[p.key]) o[p.key] = v; } else if (num(v) !== num(d[p.key])) o[p.key] = +num(v); });
+    return o;
+  });
+  const o = { v: STAGE_V, lo: STG.layout, sp: +num(STG.spacing), bpm: STG.bpm, vel: +num(STG.vel), ly };
+  if (STG.tpl) o.tpl = STG.tpl;
+  return o;
+}
+const b64e = s => { const b = new TextEncoder().encode(s); let bin = ''; for (let i = 0; i < b.length; i++) bin += String.fromCharCode(b[i]); return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+const b64d = s => { s = String(s).replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; const bin = atob(s); return new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(bin, c => c.charCodeAt(0))); };
+const stageToken = () => b64e(JSON.stringify(stageCompact()));
+function cleanStage(o) {   // a token (share link / preset) or an object -> { stage, bad } with every value valid, or null if unreadable
+  if (typeof o === 'string') { try { o = JSON.parse(b64d(o)); } catch (e) { return null; } }
+  if (!o || typeof o !== 'object' || Array.isArray(o)) return null;
+  let bad = 0;
+  const pick = (spec, v) => { if (v === undefined) return spec.def; const c = cleanValue(spec, v); if (c === undefined) { bad++; return spec.def; } return c; };
+  const out = { layout: 'concentric', spacing: pick(STAGE_SPEC.spacing, o.sp), bpm: pick(STAGE_SPEC.bpm, o.bpm), vel: pick(STAGE_SPEC.vel, o.vel), tpl: '', layers: [] };
+  if (LAYOUTS.indexOf(o.lo) >= 0) out.layout = o.lo; else if (o.lo !== undefined) bad++;
+  if (typeof o.tpl === 'string' && own(TEMPLATES, o.tpl)) out.tpl = o.tpl;
+  const ids = new Set(), list = Array.isArray(o.ly) ? o.ly : [];
+  if (o.ly !== undefined && !Array.isArray(o.ly)) bad++;
+  if (list.length > STAGE_MAX) bad++;
+  list.slice(0, STAGE_MAX).forEach(x => {
+    if (!x || typeof x !== 'object' || typeof x.t !== 'string' || !own(STYPES, x.t)) { bad++; return; }
+    const L = newLayer(x.t);
+    if (typeof x.id === 'string' && ID_RE.test(x.id) && !ids.has(x.id)) L.id = x.id; else if (x.id !== undefined) bad++;
+    ids.add(L.id);
+    if (x.c !== undefined) { if (typeof x.c === 'string' && HEX_RE.test(x.c)) L.color = x.c.toLowerCase(); else bad++; }
+    L.hidden = x.h === 1 || x.h === true;
+    if (typeof x.m === 'string') L.match = x.m;
+    LSPEC.forEach(p => { if (own(x, p.key)) { const v = cleanValue(p, x[p.key]); if (v === undefined) bad++; else L[p.key] = v; } });
+    out.layers.push(L);
+  });
+  out.layers.forEach(L => { if (L.match && (L.type !== 'echo' || L.match === L.id || !out.layers.some(M => M.id === L.match))) { L.match = ''; bad++; } });
+  return { stage: out, bad };
+}
+
+/* triggers, groove and the hit history */
+const rt = id => { let r = RT.get(id); if (!r) RT.set(id, r = { hits: [], n: 0, pIdx: null }); return r; };
+function stageHit(kind, v, at) {
+  if (TRIGS.indexOf(kind) < 0) return;
+  const t = at === undefined ? clockT : at; v = Math.min(1, Math.max(0, +v || 0));
+  STG.layers.forEach(L => { if (L.trigger !== kind) return; const r = rt(L.id); r.hits.push({ t, v, k: r.n++ }); if (r.hits.length > 48) r.hits.shift(); });
+  flashTrig(kind); dirty = true;
+}
+const GROOVE_TEXT = 'Kick on every beat (16th steps 1, 5, 9, 13), Snare on beats 2 and 4 (steps 5, 13), Hat on the off-beat 8ths (steps 3, 7, 11, 15) at 0.7 × velocity, Pulse once per bar (step 1)';
+let grooveT0 = 0, grooveStep = -1;
+function setGroove(on) {
+  STG.groove = !!on; grooveT0 = clockT; grooveStep = -1;
+  const b = $('tGroove'); b.classList.toggle('on', STG.groove); b.setAttribute('aria-pressed', String(STG.groove)); b.firstChild.textContent = STG.groove ? '❚❚' : '▶';
+}
+function setBpm(v) {   // keeps the groove in step: the next 16th comes half a step later at the new tempo
+  if (STG.groove) grooveT0 = clockT - (grooveStep + 0.5) * 15 / v;
+  STG.bpm = v;
+}
+function stageTick(t) {
+  if (STG.groove) {
+    const spb = 15 / STG.bpm, s = Math.floor((t - grooveT0) / spb + 1e-9);
+    if (s - grooveStep > 4) grooveStep = s - 1;   // after a stall (hidden tab), don't fire a burst of old steps
+    while (grooveStep < s) {
+      grooveStep++; const k = grooveStep % 16, at = grooveT0 + grooveStep * spb, v = STG.vel;
+      if (k % 4 === 0) stageHit('kick', v, at);
+      if (k === 4 || k === 12) stageHit('snare', v, at);
+      if (k % 4 === 2) stageHit('hat', v * 0.7, at);
+      if (k === 0) stageHit('pulse', v, at);
+    }
+  }
+  STG.layers.forEach(L => {
+    const r = rt(L.id);
+    if (L.trigger === 'periodic') { const i = Math.floor(t / L.period); if (r.pIdx !== null && i > r.pIdx) r.hits.push({ t: i * L.period, v: 1, k: r.n++ }); r.pIdx = i; }
+    else r.pIdx = null;
+    if (L.motion === 'fade') { if (r.hits.length > 1) r.hits.splice(0, r.hits.length - 1); return; }   // only the latest hit matters
+    const hz = L.motion === 'spring' ? Math.min(30, 7 / (L.springDamp * TAU * L.springFreq)) : L.motion === 'pulse' ? 8 * L.pulseDecay : L.motion === 'echo' ? 8 * L.echoDecay : 2.4;
+    while (r.hits.length && t - r.hits[0].t > hz) r.hits.shift();
+  });
+}
+
+/* envelopes: closed form in tau = time since each hit */
+function springX(L, hits, t) {   // impulse response of a damped spring, normalised so a hit of velocity v peaks at v
+  const w = TAU * L.springFreq, z = Math.min(0.95, L.springDamp), q = Math.sqrt(1 - z * z), wd = w * q, tp = Math.atan2(q, z) / wd, pk = Math.exp(-z * w * tp) * Math.sin(wd * tp);
+  let x = 0; for (const h of hits) { const a = t - h.t; if (a > 0) x += h.v * Math.exp(-z * w * a) * Math.sin(wd * a); }
+  return x / pk;
+}
+const decayEnv = (hits, t, d) => { let e = 0; for (const h of hits) { const a = t - h.t; if (a >= 0) e += h.v * Math.min(1, a / 0.012) * Math.exp(-a / d); } return Math.min(2, e); };
+const smooth01 = x => x * x * (3 - 2 * x);
+function fadeEnv(L, hits, t) {
+  const f = L.fadeTime, hold = L.fadeHold, C = Math.max(L.fadeInt, 2 * f + hold), last = hits[hits.length - 1];
+  let a = t - (last ? last.t : 0); if (a < 0) a = 0; a %= C;
+  return (last ? last.v : 1) * (a < f ? smooth01(a / f) : a < f + hold ? 1 : a < 2 * f + hold ? smooth01(1 - (a - f - hold) / f) : 0);
+}
+function motionOf(L, t) {   // -> { scale, ext (the raw envelope), alpha, rot }
+  const H = rt(L.id).hits, m = { scale: 1, ext: 0, alpha: 1, rot: 0 };
+  switch (L.motion) {
+    case 'spring': m.ext = springX(L, H, t); m.scale = 1 + 0.25 * L.springLen * m.ext; break;
+    case 'pulse': m.ext = decayEnv(H, t, L.pulseDecay); m.scale = 1 + L.pulseAmt * m.ext; break;
+    case 'echo': m.ext = decayEnv(H, t, L.echoDecay); break;
+    case 'breathe': m.ext = decayEnv(H, t, 0.3); m.scale = 1 + L.brAmt * (Math.sin(TAU * L.brRate * t) + m.ext); m.rot = TAU * L.rotSpeed * t; break;
+    case 'fade': m.alpha = m.ext = fadeEnv(L, H, t); break;
+  }
+  if (m.scale < 0.02) m.scale = 0.02;
+  return m;
+}
+function stagePositions(S) {   // id -> [x, y]. Row / Stack space the visible layers evenly; Centre Stage stays at the centre, matched Echo Arcs follow their layer
+  const pos = {}, Ls = S.layers, slot = L => !L.hidden && L.type !== 'centre' && !(L.type === 'echo' && L.match);
+  Ls.forEach(L => pos[L.id] = S.layout === 'free' ? [L.x, L.y] : [0, 0]);
+  if (S.layout === 'row' || S.layout === 'stack') {
+    const sl = Ls.filter(slot);
+    sl.forEach((L, i) => { const o = (i - (sl.length - 1) / 2) * S.spacing; pos[L.id] = S.layout === 'row' ? [o, 0] : [0, -o]; });
+  }
+  Ls.forEach(L => { if (L.type === 'echo' && L.match && pos[L.match]) pos[L.id] = pos[L.match].slice(); });
+  return pos;
+}
+
+/* geometry: a second writer that tags each vertex with its layer and alpha */
+const aArr = new Float32Array(MAXV), lArr = new Uint8Array(MAXV);
+let spa = 0;
+const SW = {
+  li: 0,
+  begin() { has = false; },
+  add(x, y, z, a) {
+    if (has && nv + 2 <= MAXV) {
+      let o = nv * 3; pos[o] = px; pos[o+1] = py; pos[o+2] = pz; uArr[nv] = 0; aArr[nv] = spa; lArr[nv++] = this.li;
+      o = nv * 3;     pos[o] = x;  pos[o+1] = y;  pos[o+2] = z;  uArr[nv] = 0; aArr[nv] = a;   lArr[nv++] = this.li;
+    }
+    px = x; py = y; pz = z; spa = a; has = true;
+  }
+};
+function strokePath(p, closed, w, a) {   // p: flat [x, y, ...]; w parallel strokes WOFF apart, offset along each vertex normal
+  const n = p.length >> 1; if (n < 2) return;
+  const nx = new Float32Array(n), ny = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const i0 = closed ? (i - 1 + n) % n : Math.max(0, i - 1), i1 = closed ? (i + 1) % n : Math.min(n - 1, i + 1);
+    const tx = p[i1*2] - p[i0*2], ty = p[i1*2+1] - p[i0*2+1], l = Math.hypot(tx, ty) || 1; nx[i] = -ty / l; ny[i] = tx / l;
+  }
+  const end = closed ? n + 1 : n;
+  for (let k = 0; k < w; k++) {
+    const o = (k - (w - 1) / 2) * WOFF; SW.begin();
+    for (let i = 0; i < end; i++) { const j = i % n; SW.add(p[j*2] + nx[j] * o, p[j*2+1] + ny[j] * o, 0, a); }
+  }
+}
+function ring(cx, cy, rx, ry, rot, seg, a0) {   // seg points round an ellipse, rotated by rot (draw closed)
+  const o = [], cr = Math.cos(rot), sr = Math.sin(rot); a0 = a0 || 0;
+  for (let i = 0; i < seg; i++) { const th = a0 + i / seg * TAU, x = rx * Math.cos(th), y = ry * Math.sin(th); o.push(cx + x * cr - y * sr, cy + x * sr + y * cr); }
+  return o;
+}
+function arcPts(cx, cy, rx, ry, rot, a0, a1, seg) {
+  const o = [], cr = Math.cos(rot), sr = Math.sin(rot);
+  for (let i = 0; i <= seg; i++) { const th = a0 + (a1 - a0) * i / seg, x = rx * Math.cos(th), y = ry * Math.sin(th); o.push(cx + x * cr - y * sr, cy + x * sr + y * cr); }
+  return o;
+}
+const segPts = (cx, cy, half, rot) => { const c = Math.cos(rot) * half, s = Math.sin(rot) * half; return [cx - c, cy - s, cx + c, cy + s]; };
+function disc(cx, cy, r, a) { for (let rr = r; rr > 0.0006; rr -= WOFF * 0.8) strokePath(ring(cx, cy, rr, rr, 0, Math.max(12, Math.min(96, Math.round(rr * 300)))), true, 1, a); }
+function drawSphere(L, cx, cy, R, rot, a) {
+  const asp = L.aspect, w = L.weight;
+  if (L.fill === 'solid') {   // hatched about 1 px apart, so it reads as solid; a little brighter at the top
+    const step = WOFF * 0.8;
+    for (let y = -R + step / 2; y < R; y += step) { const hw = Math.sqrt(Math.max(0, R * R - y * y)) * asp, k = a * (0.45 + 0.55 * (0.5 + 0.5 * y / R)); SW.begin(); SW.add(cx - hw, cy + y, 0, k); SW.add(cx + hw, cy + y, 0, k); }
+    strokePath(ring(cx, cy, R * asp, R, 0, 160), true, w, a); return;
+  }
+  const tilt = 0.38, ct = Math.cos(tilt), st = Math.sin(tilt), cr = Math.cos(rot), sr = Math.sin(rot);
+  const put = (x, y, z, rr) => { x *= rr; y *= rr; z *= rr; const x1 = x * cr + z * sr, z1 = -x * sr + z * cr; SW.add(cx + x1 * asp, cy + y * ct - z1 * st, y * st + z1 * ct, a); };
+  for (let k = 0; k < w; k++) {
+    const rr = R + (k - (w - 1) / 2) * WOFF;
+    for (let la = -2; la <= 2; la++) { const ph = la * Math.PI / 6, c = Math.cos(ph), sy = Math.sin(ph); SW.begin(); for (let i = 0; i <= 64; i++) { const th = i / 64 * TAU; put(c * Math.cos(th), sy, c * Math.sin(th), rr); } }
+    for (let lo = 0; lo < 6; lo++) { const l = lo * Math.PI / 6, cl = Math.cos(l), sl = Math.sin(l); SW.begin(); for (let i = 0; i <= 64; i++) { const ph = i / 64 * TAU; put(Math.cos(ph) * cl, Math.sin(ph), Math.cos(ph) * sl, rr); } }
+  }
+  strokePath(ring(cx, cy, R * asp, R, 0, 128), true, w, a);   // silhouette
+}
+function drawCentre(cx, cy, R, rot, w, a) {   // ring, hexagram, inner hexagon, small ring, four ticks
+  strokePath(ring(cx, cy, R, R, rot, 160), true, w, a);
+  strokePath(ring(cx, cy, R * 0.9, R * 0.9, rot, 3, Math.PI / 2), true, w, a * 0.8);
+  strokePath(ring(cx, cy, R * 0.9, R * 0.9, rot, 3, -Math.PI / 2), true, w, a * 0.8);
+  strokePath(ring(cx, cy, R * 0.45, R * 0.45, rot, 6, 0), true, w, a * 0.7);
+  strokePath(ring(cx, cy, R * 0.12, R * 0.12, rot, 48), true, w, a * 0.9);
+  for (let k = 0; k < 4; k++) { const th = rot + k * Math.PI / 2, c = Math.cos(th), s = Math.sin(th); strokePath([cx + c * R * 1.04, cy + s * R * 1.04, cx + c * R * 1.14, cy + s * R * 1.14], false, w, a); }
+}
+function echoEll(L, m, ms, pos, p) {   // the ellipse an Echo layer traces: [cx, cy, rx, ry, rot]
+  const M = L.match && STG.layers.find(x => x.id === L.match);
+  if (M) { const mm = ms[M.id], q = pos[M.id], s = M.size * mm.scale; return [q[0], q[1], ASPECT_TYPES.indexOf(M.type) >= 0 ? s * M.aspect : s, s, mm.rot]; }
+  const s = L.size * m.scale; return [p[0], p[1], s * L.aspect, s, m.rot];
+}
+function drawEchoes(L, e, w, t) {
+  const H = rt(L.id).hits, n = L.echoCount, arc = L.echoArc * D2R, segs = Math.max(3, Math.ceil(arc / (TAU / 160)));
+  for (const h of H) {
+    const age = t - h.t; if (age < 0) continue;
+    const al = L.opacity * h.v * Math.exp(-age / L.echoDecay); if (al < 0.003) continue;
+    const base = Math.PI / 2 + h.k * 40 * D2R + TAU * L.echoSpeed * age;   // each hit starts 40 degrees on from the last
+    for (let i = 0; i < n; i++) { const th = base + i * TAU / n; strokePath(arcPts(e[0], e[1], e[2], e[3], e[4], th, th + arc, segs), false, w, al); }
+  }
+}
+function drawLayer(L, p, m, ms, pos, t) {
+  const cx = p[0], cy = p[1], s = L.size * m.scale, a = L.opacity * m.alpha, w = L.weight, rot = m.rot;
+  if (a > 0.002) switch (L.type) {
+    case 'spring': { const half = L.size * L.springLen * Math.abs(m.ext); disc(cx, cy, 0.03 * L.size, a); if (half > 0.002) strokePath(segPts(cx, cy, half, rot), false, w, a); break; }
+    case 'ellipse': strokePath(ring(cx, cy, s * L.aspect, s, rot, 160), true, w, a); break;
+    case 'poly': strokePath(ring(cx, cy, s * L.aspect, s, rot, L.sides, Math.PI / 2), true, w, a); break;
+    case 'pline': strokePath(segPts(cx, cy, s, rot), false, w, L.motion === 'fade' ? a : a * (0.55 + 0.45 * Math.min(1, m.ext))); break;
+    case 'dot': disc(cx, cy, 0.07 * s, a); break;
+    case 'sphere': drawSphere(L, cx, cy, s, rot, a); break;
+    case 'centre': drawCentre(cx, cy, s, rot, w, a); break;
+    case 'echo':
+      if (L.motion !== 'echo') {   // not echoing: a still set of arcs, lit by the motion
+        const e = echoEll(L, m, ms, pos, p), n = L.echoCount, arc = L.echoArc * D2R, k = L.motion === 'fade' ? a : a * Math.min(1, 0.3 + Math.abs(m.ext));
+        for (let i = 0; i < n; i++) { const th = Math.PI / 2 + i * TAU / n; strokePath(arcPts(e[0], e[1], e[2], e[3], e[4], th, th + arc, Math.max(3, Math.ceil(arc / (TAU / 160)))), false, w, k); }
+      }
+      break;
+  }
+  if (L.motion === 'echo') drawEchoes(L, echoEll(L, m, ms, pos, p), w, t);
+}
+function stageGen(t) {
+  const Ls = STG.layers, pos = stagePositions(STG), ms = {};
+  Ls.forEach(L => { ms[L.id] = motionOf(L, t); });
+  Ls.forEach((L, i) => { if (L.hidden) return; SW.li = i; drawLayer(L, pos[L.id], ms[L.id], ms, pos, t); });
+}
+SHAPES.stage = { name: 'Stage Composer (TD)', params: [], presets: {}, animated: () => true, gen(P, W, t) { stageGen(t); } };
+
+/* colour */
+const hexRGB = h => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255];
+const rgbHex = c => '#' + c.map(v => Math.round(Math.min(1, Math.max(0, v)) * 255).toString(16).padStart(2, '0')).join('');
+function rgb2hsl(r, g, b) {
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
+  if (!d) return [0, 0, l];
+  const s = d / (1 - Math.abs(2 * l - 1)), h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [((h / 6) % 1 + 1) % 1, s, l];
+}
+function stageInks(th, layers) {   // per layer, 0-255 per channel; times the vertex alpha this is the vertex colour
+  return layers.map(L => {
+    const c = hexRGB(L.color);
+    if (th !== 'light') return c.map(v => v * 255);   // dark: the colour itself, as additive light
+    const hsl = rgb2hsl(c[0], c[1], c[2]), l = hsl[2], k = hsl2rgb(hsl[0], hsl[1], l >= 0.5 ? 0.84 * (1 - l) : 0.84 * l);
+    return k.map(v => (1 - v) * 255);   // light: subtract the complement, so the ink is a darker shade of the colour (white becomes black)
+  });
+}
+function stageRecolour() {
+  const ink = stageInks(theme, STG.layers), none = [0, 0, 0];
+  for (let i = 0; i < nv; i++) { const c = ink[lArr[i]] || none; let a = aArr[i]; a = a < 0 ? 0 : a > 1 ? 1 : a; const o = i * 3; col[o] = c[0] * a; col[o+1] = c[1] * a; col[o+2] = c[2] * a; }
+  colAttr.needsUpdate = true;
+}
+const stageInkSnapshot = n => ({ a: aArr.slice(0, n), l: lArr.slice(0, n), cols: { dark: stageInks('dark', STG.layers), light: stageInks('light', STG.layers) } });
+function stageRandomColours() {
+  const h0 = Math.random();
+  STG.layers.forEach((L, i) => { L.color = rgbHex(hsl2rgb(h0 + i * 0.618, 0.75 + Math.random() * 0.25, 0.62)); });
+  dirty = true; buildShapePanel();
+}
+
+/* panel */
+let modeStage = null, viewBeforeStage = null;
+function updateMode() {
+  const on = shapeKey === 'stage';
+  if (on === modeStage) return;
+  modeStage = on;
+  document.body.classList.toggle('stage', on);
+  $('stageUI').hidden = !on; $('tbar').hidden = !on; $('presetRow').hidden = on; $('globalSec').hidden = on;
+  $('rand').textContent = on ? 'Random colours' : 'Randomise'; $('reset').textContent = on ? 'Reset stage' : 'Reset shape';
+  applyTheme();   // the stage's light-theme blending keeps the canvas alpha (see keepAlpha)
+  if (on) { viewBeforeStage = { rx: view.rx, ry: view.ry }; view.rx = 0; view.ry = 0; syncTbar(); }
+  else { if (STG.groove) setGroove(false); if (viewBeforeStage) { view.rx = viewBeforeStage.rx; view.ry = viewBeforeStage.ry; viewBeforeStage = null; } }
+}
+function syncTbar() { $('tBpm').value = STG.bpm; $('tBpmV').textContent = STG.bpm; $('tVel').value = STG.vel; $('tVelV').textContent = (+STG.vel).toFixed(2); }
+const flashT = {};
+function flashTrig(k) {
+  const b = document.querySelector('#tbar .tb[data-k="' + k + '"]'); if (!b) return;
+  b.classList.add('hit'); clearTimeout(flashT[k]); flashT[k] = setTimeout(() => b.classList.remove('hit'), 90);
+}
+function sBtn(text, cls, fn, label) { const b = el('button', cls || '', text); b.type = 'button'; if (label) b.setAttribute('aria-label', label); if (fn) b.addEventListener('click', fn); return b; }
+function sSeg(opts, cur, fn, cls) {
+  const s = el('div', 'seg' + (cls ? ' ' + cls : ''));
+  opts.forEach(([v, t]) => { const b = sBtn(t, v === cur ? 'on' : '', () => fn(v)); b.setAttribute('aria-pressed', String(v === cur)); s.append(b); });
+  return s;
+}
+const restage = () => { dirty = true; buildStagePanel(); };
+const layerName = (L, i) => (i + 1) + '. ' + STYPES[L.type].name;
+function addLayer(type) {
+  if (STG.layers.length >= STAGE_MAX) return;
+  const used = new Set(STG.layers.map(L => L.color)), sel = STG.layers.find(L => L.id === STG.sel);
+  const L = newLayer(type, { color: PALETTE.find(c => !used.has(c)) || PALETTE[STG.layers.length % PALETTE.length] });
+  if (type === 'echo' && sel && sel.type !== 'echo' && ASPECT_TYPES.indexOf(sel.type) >= 0) { L.match = sel.id; L.color = sel.color; }   // echo the selected ring
+  STG.layers.push(L); STG.sel = L.id; stageInited = true; addOpen = false; restage();
+}
+function dupLayer(i) {
+  if (STG.layers.length >= STAGE_MAX) return;
+  const L = Object.assign({}, STG.layers[i], { id: newId() }); STG.layers.splice(i + 1, 0, L); STG.sel = L.id; restage();
+}
+function moveLayer(i, d) { const a = STG.layers, j = i + d; if (j < 0 || j >= a.length) return; const t = a[i]; a[i] = a[j]; a[j] = t; restage(); }
+function removeLayer(i) {
+  const L = STG.layers.splice(i, 1)[0]; if (!L) return;
+  RT.delete(L.id); STG.layers.forEach(M => { if (M.match === L.id) M.match = ''; });
+  if (STG.sel === L.id) STG.sel = (STG.layers[Math.min(i, STG.layers.length - 1)] || {}).id || '';
+  restage();
+}
+function layerRow(L, i, n) {
+  const row = el('div', 'lyr' + (L.id === STG.sel ? ' sel' : '') + (L.hidden ? ' off' : '')), nm = layerName(L, i);
+  const sw = el('span', 'sw'); sw.style.background = L.color;
+  const ln = sBtn(nm + ' · ' + TRIG_NAMES[L.trigger], 'ln', () => { STG.sel = L.id; buildStagePanel(); }, 'Select ' + nm);
+  ln.setAttribute('aria-pressed', String(L.id === STG.sel));
+  const eye = sBtn(L.hidden ? '○' : '◉', 'ib', () => { L.hidden = !L.hidden; restage(); }, (L.hidden ? 'Show ' : 'Hide ') + nm);
+  const up = sBtn('↑', 'ib', () => moveLayer(i, -1), 'Move ' + nm + ' up'); up.disabled = i === 0;
+  const dn = sBtn('↓', 'ib', () => moveLayer(i, 1), 'Move ' + nm + ' down'); dn.disabled = i === n - 1;
+  const dup = sBtn('❏', 'ib', () => dupLayer(i), 'Duplicate ' + nm); dup.disabled = n >= STAGE_MAX;
+  const del = sBtn('✕', 'ib', null, 'Delete ' + nm);
+  del.addEventListener('click', () => {   // two taps: ✕, then Delete? within 3 s
+    if (del.classList.contains('danger')) { removeLayer(i); return; }
+    del.classList.add('danger'); del.textContent = 'Delete?';
+    setTimeout(() => { if (del.isConnected) { del.classList.remove('danger'); del.textContent = '✕'; } }, 3000);
+  });
+  row.append(sw, ln, eye, up, dn, dup, del);
+  return row;
+}
+function inspector(host, L) {
+  const i = STG.layers.indexOf(L), sl = key => makeSlider(host, LS[key], L, inputs.stage);
+  host.append(el('h2', '', 'Layer ' + (i + 1) + ' · ' + STYPES[L.type].name));
+  host.append(el('div', 'sub', 'Appearance'));
+  const fl = el('label', 'fl'), cvv = el('span', 'v', L.color.toUpperCase()), ci = el('input');
+  ci.type = 'color'; ci.id = 'lyrColour'; ci.value = L.color; fl.htmlFor = 'lyrColour'; fl.append(el('span', '', 'Colour'), cvv);
+  ci.addEventListener('input', () => {
+    L.color = ci.value; cvv.textContent = ci.value.toUpperCase(); dirty = true;
+    const s = $('stageUI').querySelector('.lyr.sel .sw'); if (s) s.style.background = L.color;
+  });
+  host.append(fl, ci);
+  sl('opacity'); if (L.type !== 'dot') sl('weight'); sl('size');
+  if (ASPECT_TYPES.indexOf(L.type) >= 0 && !(L.type === 'echo' && L.match)) sl('aspect');
+  if (L.type === 'poly') sl('sides');
+  if (L.type === 'sphere') { host.append(el('div', 'fl', 'Fill'), sSeg([['wire', 'Wireframe'], ['solid', 'Solid']], L.fill, v => { L.fill = v; restage(); })); }
+  if (L.type === 'echo') {
+    const f = el('label', 'fl'), s = el('select'); s.id = 'lyrMatch'; f.htmlFor = 'lyrMatch'; f.append(el('span', '', 'Trace (match radius & aspect)'));
+    s.append(Object.assign(el('option', '', 'Own size & aspect'), { value: '' }));
+    STG.layers.forEach((M, j) => { if (M !== L && M.type !== 'echo') s.append(Object.assign(el('option', '', layerName(M, j)), { value: M.id })); });
+    s.value = L.match; s.addEventListener('change', () => { L.match = s.value; restage(); });
+    host.append(f, s);
+  }
+  if (STG.layout === 'free' && !(L.type === 'echo' && L.match)) { sl('x'); sl('y'); }
+  host.append(el('div', 'sub', 'Trigger'), sSeg(TRIGS.map(k => [k, TRIG_NAMES[k]]), L.trigger, v => { L.trigger = v; restage(); }, 'wrap'));
+  if (L.trigger === 'periodic') sl('period');
+  host.append(el('div', 'sub', 'Motion'));
+  const ms = el('select'); ms.setAttribute('aria-label', 'Motion');
+  MOTIONS.forEach(k => ms.append(Object.assign(el('option', '', MOTION_NAMES[k]), { value: k })));
+  ms.value = L.motion; ms.addEventListener('change', () => { L.motion = ms.value; restage(); });
+  host.append(ms);
+  MOTION_KEYS[L.motion].forEach(k => sl(k));
+  host.append(el('div', 'hint', MOTION_HINT[L.motion]));
+}
+function buildStagePanel() {
+  const host = $('stageUI'); host.textContent = ''; inputs.stage = {};
+  const n = STG.layers.length, sel = STG.layers.find(L => L.id === STG.sel) || STG.layers[0];
+  STG.sel = sel ? sel.id : '';
+  host.append(el('h2', '', 'Starter templates'), sSeg(Object.keys(TEMPLATES).map(k => [k, k]), STG.tpl, k => loadTemplate(k), 'wrap'));
+  host.append(el('h2', '', 'Stage layout'), sSeg(LAYOUTS.map(k => [k, LAYOUT_SHORT[k]]), STG.layout, k => { STG.layout = k; restage(); }));
+  if (STG.layout === 'row' || STG.layout === 'stack') makeSlider(host, STAGE_SPEC.spacing, STG, inputs.stage);
+  else host.append(el('div', 'hint', STG.layout === 'free' ? 'Set X and Y for each layer in its inspector below.' : 'Every layer shares the centre.'));
+  host.append(el('h2', '', 'Layers · ' + n + ' / ' + STAGE_MAX));
+  const ar = el('div', 'row'), ab = sBtn(n >= STAGE_MAX ? 'Stage full (8 layers)' : addOpen ? 'Cancel' : '+ Add Shape', addOpen ? '' : 'primary', () => { addOpen = !addOpen; buildStagePanel(); });
+  ab.disabled = n >= STAGE_MAX; ab.setAttribute('aria-expanded', String(addOpen)); ar.append(ab); host.append(ar);
+  if (addOpen && n < STAGE_MAX) host.append(sSeg(Object.keys(STYPES).map(k => [k, STYPES[k].name]), '', k => addLayer(k), 'wrap'));
+  if (!n) host.append(el('div', 'hint', 'Empty stage. Add a shape, or load a template.'));
+  STG.layers.forEach((L, i) => host.append(layerRow(L, i, n)));
+  if (sel) inspector(host, sel);
+  host.append(el('h2', '', 'TouchDesigner'));
+  const r = el('div', 'row'); r.append(sBtn('Copy TD Spec', 'primary', copyTDSpec)); host.append(r);
+  host.append(el('div', 'hint', 'Copies a readable summary plus compact JSON: layout, every layer, its trigger, motion and values, and the envelope formulas. Paste it into chat to mirror the stage in TouchDesigner. K S H P fire triggers, Space starts the groove.'));
+}
+
+/* Copy TD Spec */
+const r3 = v => +(+v).toFixed(3);
+const SPEC_NAME = { springLen: 'length', springDamp: 'damping ζ', springFreq: 'freq', pulseAmt: 'amount', pulseDecay: 'decay', echoCount: 'count', echoSpeed: 'speed', echoDecay: 'decay', echoArc: 'arc',
+  brAmt: 'breathe', brRate: 'rate', rotSpeed: 'rotate', fadeInt: 'interval', fadeHold: 'hold', fadeTime: 'fade' };
+const SPEC_UNIT = { springFreq: ' Hz', pulseDecay: ' s', echoSpeed: ' rev/s', echoDecay: ' s', echoArc: '°', brRate: ' Hz', rotSpeed: ' rev/s', fadeInt: ' s', fadeHold: ' s', fadeTime: ' s' };
+const specVal = (k, v) => (LS[k].kind === 'i' ? String(Math.round(v)) : String(r3(v))) + (SPEC_UNIT[k] || '');
+function geomText(L, idx) {
+  const z = r3, s = L.size;
+  switch (L.type) {
+    case 'spring': return 'centre dot r ' + z(0.03 * s) + '; horizontal line through the centre, half-length = ' + z(s * L.springLen) + ' × |' + (L.motion === 'spring' ? 'x' : 'e') + '(τ)|';
+    case 'ellipse': return 'ellipse ring, radii ' + z(s * L.aspect) + ' (x) × ' + z(s) + ' (y), × motion scale';
+    case 'echo': return L.motion === 'echo' ? 'arcs of ' + z(L.echoArc) + '° on ' + (L.match ? 'L' + idx(L.match) + "'s ellipse (its live radii and rotation)" : 'an ellipse ' + z(s * L.aspect) + ' × ' + z(s)) + '; nothing drawn between hits'
+      : L.echoCount + ' still arcs of ' + z(L.echoArc) + '° on ' + (L.match ? 'L' + idx(L.match) + "'s ellipse" : 'an ellipse ' + z(s * L.aspect) + ' × ' + z(s)) + ', brightness 30–100% with the envelope';
+    case 'sphere': return L.fill === 'solid' ? 'solid disc r ' + z(s) + (L.aspect !== 1 ? ' (x × ' + z(L.aspect) + ')' : '') + ', hatched 1 px, shaded 45% (bottom) to 100% (top), outline ring'
+      : 'wireframe sphere r ' + z(s) + ': latitudes 0°, ±30°, ±60° + 6 great-circle meridians, tilted 22° toward camera, spun about Y by the motion rotation, plus silhouette ring';
+    case 'pline': return 'horizontal line, half-length = ' + z(s) + ' × motion scale' + (L.motion === 'fade' ? '' : '; brightness 55–100% with the envelope');
+    case 'dot': return 'filled disc r = ' + z(0.07 * s) + ' × motion scale';
+    case 'poly': return L.sides + '-sided polygon, circumradius ' + z(s) + ', vertex up' + (L.aspect !== 1 ? ', x stretched × ' + z(L.aspect) : '') + ', × motion scale';
+    case 'centre': return 'ring r R, hexagram at 0.9R, inner hexagon 0.45R, small ring 0.12R, 4 ticks 1.04R–1.14R; R = ' + z(s) + ' × motion scale';
+  }
+  return '';
+}
+const MOTION_MATH = {
+  spring: 'Spring Bounce  x(τ) = Σ v·e^(−ζωτ)·sin(ω_d·τ) / peak, ω = 2π·freq, ω_d = ω·√(1−ζ²); "peak" normalises the first swing to v. Line Spring: half-length = size·length·|x|; other shapes: scale = 1 + 0.25·length·x. In TD: Spring CHOP (mass 1, spring constant k = ω², damping constant 2ζω) kicked by a Trigger CHOP, or this formula in a Script CHOP.',
+  pulse: 'Scale Pulse  e(τ) = Σ v·min(1, τ/0.012)·e^(−τ/decay), capped at 2; scale = 1 + amount·e. In TD: Trigger CHOP (12 ms attack, exponential release over "decay") → Math CHOP.',
+  echo: 'Echo Arcs  each hit spawns "count" arcs ("arc" degrees long) spaced 360°/count, first one starting at 90° + 40°·(hit number), all sweeping "speed" rev/s round the ellipse; alpha = opacity·v·e^(−τ/decay). In TD: per-hit Circle SOP arcs (Copy SOP / instancing), angle from a Timer CHOP.',
+  breathe: 'Breathe / Rotate  scale = 1 + breathe·(sin(2π·rate·t) + Σ v·e^(−τ/0.3)); rotation = 360°·rotate·t (t = stage clock, s). In TD: LFO CHOP (sine) + Trigger CHOP, rotation from absTime.seconds.',
+  fade: 'Periodic Fade  cycle = max(interval, 2·fade + hold): smoothstep up over "fade", hold, smoothstep down over "fade", off for the rest; restarts at each hit (Static: loops from t = 0). Multiplies opacity. In TD: Timer CHOP (cycle length) → Lookup CHOP.'
+};
+function tdSpec() {
+  const Ls = STG.layers, pos = stagePositions(STG), idx = id => Ls.findIndex(M => M.id === id) + 1, usedM = MOTIONS.filter(m => Ls.some(L => L.motion === m));
+  const json = { format: 'shapelab-stage', version: STAGE_V, layout: STG.layout, spacing: r3(STG.spacing), bpm: STG.bpm, velocity: r3(STG.vel),
+    space: { plane: 'XY', origin: 'centre', up: '+Y', cameraZ: 5.2, fovY: 42, frameHeight: 3.99, strokeGap: WOFF },
+    layers: Ls.map((L, i) => {
+      const p = pos[L.id], o = { layer: i + 1, shape: L.type, name: STYPES[L.type].name, visible: !L.hidden, color: L.color.toUpperCase(), opacity: r3(L.opacity), weight: L.weight, size: r3(L.size) };
+      if (ASPECT_TYPES.indexOf(L.type) >= 0) o.aspect = r3(L.aspect);
+      if (L.type === 'poly') o.sides = L.sides;
+      if (L.type === 'sphere') o.fill = L.fill;
+      if (L.match) o.traces = idx(L.match);
+      o.pos = [r3(p[0]), r3(p[1])]; o.trigger = L.trigger; if (L.trigger === 'periodic') o.period = r3(L.period);
+      o.motion = L.motion; o.params = {}; MOTION_KEYS[L.motion].forEach(k => o.params[k] = r3(L[k]));
+      return o;
+    }) };
+  const out = [];
+  out.push('SHAPELAB STAGE · TouchDesigner spec' + (STG.tpl ? ' (from template "' + STG.tpl + '")' : ''));
+  out.push('Layout: ' + LAYOUT_NAMES[STG.layout] + (STG.layout === 'row' || STG.layout === 'stack' ? ', spacing ' + r3(STG.spacing) + ' units' : '') + ' · ' + Ls.length + ' layer' + (Ls.length === 1 ? '' : 's') + ' · ' + STG.bpm + ' BPM · test velocity ' + r3(STG.vel));
+  out.push('Space: flat XY plane, origin at the centre, +Y up, seen front-on. Camera z = 5.2 with a 42° vertical FOV, so the frame is 3.99 units tall (7.1 wide at 16:9). Line weight n = n parallel 1 px strokes ' + WOFF + ' units apart. Additive blending on black.');
+  out.push('Triggers: Kick / Snare / Hat / Pulse = onsets from your audio analysis or MIDI, velocity 0–1 = v. Periodic fires v = 1 on its own interval. Static never fires.');
+  out.push('Test groove (16ths): ' + GROOVE_TEXT + '.');
+  out.push('');
+  if (!Ls.length) out.push('(no layers)');
+  Ls.forEach((L, i) => {
+    const p = pos[L.id], bits = [L.color.toUpperCase(), 'opacity ' + r3(L.opacity), 'weight ' + L.weight, 'size ' + r3(L.size)];
+    if (ASPECT_TYPES.indexOf(L.type) >= 0) bits.push('aspect ' + r3(L.aspect));
+    if (L.type === 'poly') bits.push(L.sides + ' sides'); if (L.type === 'sphere') bits.push(L.fill === 'solid' ? 'solid' : 'wireframe');
+    out.push('L' + (i + 1) + ' ' + STYPES[L.type].name + (L.hidden ? ' (hidden)' : '') + ' — ' + bits.join(', ') + ' @ (' + r3(p[0]) + ', ' + r3(p[1]) + ')');
+    out.push('   Geometry: ' + geomText(L, idx));
+    let mt = MOTION_KEYS[L.motion].map(k => SPEC_NAME[k] + ' ' + specVal(k, L[k])).join(', ');
+    if (L.motion === 'spring') { const w = TAU * L.springFreq; mt += ' (k = ' + r3(w * w) + ', damping constant = ' + r3(2 * L.springDamp * w) + ')'; }
+    out.push('   Trigger: ' + TRIG_NAMES[L.trigger] + (L.trigger === 'periodic' ? ' every ' + r3(L.period) + ' s' : '') + ' → ' + MOTION_NAMES[L.motion] + ': ' + mt);
+  });
+  if (usedM.length) { out.push(''); out.push('Motion maths (τ = seconds since a hit, v = its velocity, Σ = sum over recent hits):'); usedM.forEach(m => out.push('• ' + MOTION_MATH[m])); }
+  out.push('');
+  out.push('JSON: ' + JSON.stringify(json));
+  return out.join('\n');
+}
+async function copyTDSpec() {
+  const t = tdSpec(); $('json').value = t;
+  if (await copyText(t)) { showNote('TD spec copied. Paste it into chat.', 2500); msg('TD spec copied (also in the Settings box).'); }
+  else { showNote('Copying was blocked. The TD spec is in the Settings box.', 5000); msg('Clipboard blocked - copy the spec from the box.', true); }
+}
+
+/* the poster's technical overlay for a stage */
+TECH.stage = {
+  family: () => 'Stage Composer',
+  eq: () => ['*x*(*τ*) = Σ *v* e^{−*ζωτ*} sin(*ω*_{d}*τ*) / *x*_{peak}', '*e*(*τ*) = Σ *v* e^{−*τ*/*λ*},   *s* = 1 + *a e*', '*ω*_{d} = *ω* √(1 − *ζ*^{2}),   *ω* = 2π*f*'],
+  rows: P => { const r = [['layout', LAYOUT_SHORT[P.layout]], ['tempo', P.bpm + ' bpm']]; P.layers.forEach((L, i) => r.push(['L' + (i + 1), STYPES[L.type].name + ' · ' + TRIG_NAMES[L.trigger]])); return r; },
+  notes: P => [['LAYOUT', LAYOUT_NAMES[P.layout]], ['LAYERS', String(P.layers.length)], ['TEMPO', P.bpm + ' BPM']]
+};
+
 /* ------------------------------------------------------------ wiring */
+document.querySelectorAll('#tbar .tb[data-k]').forEach(b => {
+  // fire on press (no click delay on touch); preventDefault keeps focus off the button so Space can't re-fire it
+  b.addEventListener('pointerdown', e => { if (e.button > 0) return; e.preventDefault(); stageHit(b.dataset.k, STG.vel); });
+  b.addEventListener('click', e => { if (e.detail === 0) stageHit(b.dataset.k, STG.vel); });   // keyboard activation
+});
+$('tGroove').addEventListener('pointerdown', e => { if (e.button > 0) return; e.preventDefault(); setGroove(!STG.groove); });
+$('tGroove').addEventListener('click', e => { if (e.detail === 0) setGroove(!STG.groove); });
+$('tBpm').addEventListener('input', e => { setBpm(Math.round(+e.target.value)); syncTbar(); });
+$('tVel').addEventListener('input', e => { STG.vel = +e.target.value; syncTbar(); });
 Object.keys(SHAPES).forEach(k => { const o = document.createElement('option'); o.value = k; o.textContent = SHAPES[k].name; $('shape').appendChild(o); });
 $('shape').addEventListener('change', e => { setShape(e.target.value); syncSliders(); });
 $('preset').addEventListener('change', e => { if (e.target.value) { setPreset(e.target.value); syncSliders(); } });
 $('rand').addEventListener('click', randomise);
-$('reset').addEventListener('click', () => { setShape(shapeKey); syncSliders(); });
+$('reset').addEventListener('click', () => { if (shapeKey === 'stage') { loadTemplate(STG.tpl || 'Geometry Stage'); return; } setShape(shapeKey); syncSliders(); });
 $('copy').addEventListener('click', copySettings);
 $('load').addEventListener('click', loadSettings);
 $('glowOn').addEventListener('change', e => { G.glowOn = e.target.checked; });
@@ -1876,6 +2498,11 @@ setTimeout(() => $('help').classList.add('faded'), 9000);   // phones only (the 
 window.addEventListener('keydown', e => {
   if (document.querySelector('dialog[open]')) return;   // typing a preset name, or browsing presets
   if (/^(TEXTAREA|INPUT|SELECT)$/.test(e.target.tagName) && e.key !== 'Escape') { if (e.target.type !== 'range' && e.target.tagName !== 'SELECT') return; }
+  if (shapeKey === 'stage' && !e.ctrlKey && !e.metaKey && !e.altKey) {   // stage: K S H P fire triggers, Space toggles the groove
+    const k = STAGE_KEYS[e.key.toLowerCase()];
+    if (e.key === ' ') { e.preventDefault(); if (!e.repeat) setGroove(!STG.groove); return; }
+    if (k) { e.preventDefault(); if (!e.repeat) stageHit(k, STG.vel); return; }
+  }
   if (e.key === ' ') { e.preventDefault(); paused = !paused; $('pause').checked = paused; }
   else if (e.key === 'r' || e.key === 'R') randomise();
   else if (e.key === 'h' || e.key === 'H') togglePanel();
@@ -1886,6 +2513,8 @@ window.ShapeLab = { SHAPES, get P() { return P; }, G, get shape() { return shape
   get theme() { return theme; }, get themeMode() { return themeMode; }, setTheme,
   get quality() { return quality; }, setQuality: q => setQuality(q, false),
   freeze(t) { paused = true; $('pause').checked = true; clockT = t || 0; dirty = true; }, view, setSpin: v => { spin = v; },
+  get clock() { return clockT; }, snapshot,
+  stage: { get state() { return STG; }, hit: (k, v) => stageHit(k, v === undefined ? STG.vel : v), setGroove, loadTemplate, tdSpec, compact: stageCompact, token: () => stageToken(), clean: cleanStage },
   poster: { test: posterTest, readPngText, loadPoster, exportPoster, get last() { return lastPoster; }, get busy() { return !!pjob; },
     render: (o, w, h, lab) => renderPoster(posterSnapshot(), w, h, cleanPoster(o), { cancelled: false }, () => {}, lab || [w, h]) } };
 requestAnimationFrame(frame);
